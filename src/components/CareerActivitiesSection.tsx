@@ -78,10 +78,10 @@ export function CareerActivitiesSection({
                   className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block truncate text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {displayTitle}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)] tabular-nums">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)] tabular-nums">
                       {hoursSummary}
                     </span>
                   </span>
@@ -117,7 +117,7 @@ export function CareerActivitiesSection({
                             onUpdateActivity(activity.id, { title: e.target.value })
                           }
                           placeholder="e.g. Accounting, Bookshop"
-                          className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+                          className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
                         />
                       </div>
 
@@ -137,7 +137,7 @@ export function CareerActivitiesSection({
                             onUpdateActivity(activity.id, { whatItsLike: e.target.value })
                           }
                           placeholder="Parts they enjoy or dread…"
-                          className="w-full resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[15px] leading-[1.5] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+                          className="w-full resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[0.9375rem] leading-[1.5] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
                         />
                       </div>
 
@@ -179,7 +179,7 @@ export function CareerActivitiesSection({
                             onUpdateActivity(activity.id, { whatNext: e.target.value })
                           }
                           placeholder="Plans or ideas without committing today…"
-                          className="w-full resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[15px] leading-[1.5] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+                          className="w-full resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[0.9375rem] leading-[1.5] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
                         />
                       </div>
 

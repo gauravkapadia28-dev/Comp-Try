@@ -42,7 +42,7 @@ export function ChatView({
 }: ChatViewProps) {
   const [emptyNotice, setEmptyNotice] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const threadEndRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLElement>(null);
 
   const chatProviderName = getProviderName(providerAssignments.chat);
 
@@ -54,9 +54,7 @@ export function ChatView({
   }, [unsentMessage]);
 
   useEffect(() => {
-    if (messages.length > 0) {
-      threadEndRef.current?.scrollIntoView({ behavior: 'auto' });
-    }
+    if (threadRef.current) threadRef.current.scrollTop = 0;
   }, [messages.length]);
 
   const handleSend = () => {
@@ -80,7 +78,7 @@ export function ChatView({
         >
           <SampleAvatar pictureId={profile.pictureId} name={profile.name} size="sm" />
           <span className="min-w-0">
-            <h1 className="block truncate text-[15.5px] font-semibold tracking-tight text-[var(--color-ink)]">
+            <h1 className="block truncate text-[0.9688rem] font-semibold tracking-tight text-[var(--color-ink)]">
               {profile.name}
             </h1>
             <span className="block truncate text-xs text-[var(--color-ink-muted)] tabular-nums">
@@ -103,7 +101,7 @@ export function ChatView({
       {messages.length === 0 ? (
         <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center">
           <div className="max-w-[32ch] space-y-2.5">
-            <p className="text-[15px] font-medium text-[var(--color-ink)]">
+            <p className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
               You&rsquo;re ready to talk to {profile.name}
             </p>
             <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
@@ -123,7 +121,9 @@ export function ChatView({
           </div>
         </main>
       ) : (
-        <main className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-5">
+        /* Bottom-anchored: the latest message stays in view when the keyboard opens. */
+        <main ref={threadRef} className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+          <div className="flex flex-col gap-3 px-4 py-5">
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
             return (
@@ -132,7 +132,7 @@ export function ChatView({
                 className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-[1.5] whitespace-pre-wrap ${
+                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[0.9375rem] leading-[1.5] whitespace-pre-wrap ${
                     isUser
                       ? 'bg-[var(--color-accent)] text-white'
                       : 'border border-[var(--color-hairline)] bg-[var(--color-surface)] text-[var(--color-ink)]'
@@ -149,12 +149,12 @@ export function ChatView({
               </div>
             );
           })}
-          <div ref={threadEndRef} />
+          </div>
         </main>
       )}
 
       {/* Composer clear of safe area and keyboard */}
-      <footer className="pb-safe shrink-0 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 pt-2.5 pb-3">
+      <footer className="shrink-0 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {saveError && (
           <div
             role="alert"
@@ -204,7 +204,7 @@ export function ChatView({
               }
             }}
             placeholder={`Message ${profile.name}…`}
-            className="min-h-[48px] flex-1 resize-none rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-3 text-[15.5px] leading-[1.45] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)]"
+            className="min-h-[48px] min-w-0 flex-1 resize-none rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-3 text-[0.9688rem] leading-[1.45] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)]"
           />
           <button
             type="button"

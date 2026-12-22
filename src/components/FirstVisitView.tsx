@@ -158,7 +158,7 @@ export function FirstVisitView({
               >
                 Text with someone who has a life of their own.
               </h1>
-              <p className="max-w-[38ch] text-[15.5px] leading-[1.6] text-[var(--color-ink-muted)]">
+              <p className="max-w-[38ch] text-[0.9688rem] leading-[1.6] text-[var(--color-ink-muted)]">
                 Start with just a name. Add details on this phone and connect when you
                 want a reply or help writing.
               </p>
@@ -194,10 +194,10 @@ export function FirstVisitView({
                 className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                  <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                     Connect API keys
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-[var(--color-ink-muted)]">
+                  <span className="mt-0.5 block text-[0.8125rem] text-[var(--color-ink-muted)]">
                     {getProviderSummaryText(providerAssignments)}
                   </span>
                 </span>
@@ -214,10 +214,10 @@ export function FirstVisitView({
                 className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                  <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                     Import a character
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-[var(--color-ink-muted)]">
+                  <span className="mt-0.5 block text-[0.8125rem] text-[var(--color-ink-muted)]">
                     Character details only
                   </span>
                 </span>
@@ -234,10 +234,10 @@ export function FirstVisitView({
                 className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                  <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                     Restore a backup
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-[var(--color-ink-muted)]">
+                  <span className="mt-0.5 block text-[0.8125rem] text-[var(--color-ink-muted)]">
                     Character and conversations
                   </span>
                 </span>

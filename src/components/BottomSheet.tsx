@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useBackLayer } from '../utils/backLayers';
 
 interface BottomSheetProps {
   open: boolean;
@@ -18,7 +19,16 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
 
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useBackLayer(open, onClose);
+
+  // Runs once per opening. Depending on onClose here would move focus out of the field
+  // being typed in every time the parent re-renders.
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -30,7 +40,7 @@ export function BottomSheet({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -40,7 +50,7 @@ export function BottomSheet({
       window.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -59,7 +69,7 @@ export function BottomSheet({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="sheet-surface pb-safe relative z-10 max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl bg-[var(--color-surface)] px-5 pb-6 text-[var(--color-ink)] shadow-xl outline-none sm:rounded-3xl"
+        className="sheet-surface relative z-10 max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-3xl bg-[var(--color-surface)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[var(--color-ink)] shadow-xl outline-none sm:rounded-3xl"
       >
         <div className="sticky top-0 z-10 -mx-5 mb-3 border-b border-[var(--color-hairline)]/70 bg-[var(--color-surface)] px-5 pt-3 pb-2.5 sm:pt-4">
           <div

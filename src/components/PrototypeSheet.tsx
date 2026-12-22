@@ -7,6 +7,9 @@ import { BottomSheet } from './BottomSheet';
 interface PrototypeSheetProps {
   open: boolean;
   onClose: () => void;
+  onOpenSample: () => void;
+  /** True when unsaved work on screen stopped the sample from opening. */
+  sampleBlocked: boolean;
   stateSummary: string;
   failNextSave: boolean;
   onToggleFailNextSave: (next: boolean) => void;
@@ -21,6 +24,8 @@ interface PrototypeSheetProps {
 export function PrototypeSheet({
   open,
   onClose,
+  onOpenSample,
+  sampleBlocked,
   stateSummary,
   failNextSave,
   onToggleFailNextSave,
@@ -45,9 +50,32 @@ export function PrototypeSheet({
   return (
     <BottomSheet open={open} title="Prototype" onClose={handleClose}>
       <p className="mb-5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-        Local design review controls for Pass 5 of 7. Sample data stays on this phone
-        and never connects to live models or external services.
+        Review controls for this prototype. Sample data stays on this phone and never
+        connects to live models or external services.
       </p>
+
+      <section className="mb-5 space-y-2.5" aria-label="Conversation sample">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--color-ink)]">Conversation sample</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+            A separate chat with history, memories and plans. Your own session is saved first and
+            waits for you.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenSample}
+          className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[var(--color-accent)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)]"
+        >
+          Open Conversation sample
+        </button>
+        {sampleBlocked && (
+          <p role="alert" className="text-xs leading-relaxed text-[var(--color-danger)]">
+            Something on this screen isn’t saved yet. Close this, retry the save, then open the
+            sample.
+          </p>
+        )}
+      </section>
 
       <div className="divide-y divide-[var(--color-hairline)] border-y border-[var(--color-hairline)]">
         <div className="flex items-center justify-between gap-4 py-3.5 text-sm">
@@ -196,7 +224,7 @@ export function PrototypeSheet({
         ) : (
           <div className="space-y-3 rounded-2xl border border-[#E6CACA] bg-[var(--color-danger-soft)] p-4">
             <p className="text-sm font-medium text-[var(--color-danger)]">
-              Erase all local draft, profile, and unsent message data?
+              Erase your draft, profile, messages and the Conversation sample?
             </p>
             <div className="flex gap-3">
               <button

@@ -41,7 +41,7 @@ export function TodayView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onBack}
@@ -52,7 +52,7 @@ export function TodayView({
           <span>Back</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           Today
         </h1>
 
@@ -165,10 +165,10 @@ export function TodayView({
                     className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-medium text-[var(--color-ink)]">
+                      <span className="block truncate text-[0.9375rem] font-medium text-[var(--color-ink)]">
                         {title}
                       </span>
-                      <span className="mt-0.5 block text-[13px] text-[var(--color-ink-muted)] tabular-nums">
+                      <span className="mt-0.5 block text-[0.8125rem] text-[var(--color-ink-muted)] tabular-nums">
                         {timeDetail}
                         {linkedName && linkedName !== title ? ` · ${linkedName}` : ''}
                       </span>
@@ -189,7 +189,7 @@ export function TodayView({
           </section>
         ) : (
           <section className="space-y-2 py-4">
-            <p className="text-[15px] font-medium text-[var(--color-ink)]">
+            <p className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
               Nothing scheduled on {currentDay.weekday}.
             </p>
             <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">

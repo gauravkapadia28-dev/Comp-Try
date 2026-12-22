@@ -93,7 +93,7 @@ export function PhysicalFeaturesSection({
           value={appearance}
           onChange={(e) => onChangeAppearance(e.target.value)}
           placeholder="Hair, eyes, build, or general impression"
-          className="w-full resize-y rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[15px] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+          className="w-full resize-y rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[0.9375rem] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
         />
       </div>
 
@@ -118,7 +118,7 @@ export function PhysicalFeaturesSection({
               onChangeHeight({ ...currentHeight, value: e.target.value })
             }
             placeholder={currentHeight.unit === 'ft-in' ? 'ft' : 'e.g. 168'}
-            className="min-h-[48px] w-28 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            className="min-h-[48px] w-28 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
           />
 
           {currentHeight.unit === 'ft-in' && (
@@ -131,7 +131,7 @@ export function PhysicalFeaturesSection({
                 onChangeHeight({ ...currentHeight, inches: e.target.value })
               }
               placeholder="in"
-              className="min-h-[48px] w-24 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              className="min-h-[48px] w-24 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
             />
           )}
 
@@ -144,7 +144,7 @@ export function PhysicalFeaturesSection({
                 unit: e.target.value as HeightUnit,
               })
             }
-            className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
           >
             <option value="cm">cm</option>
             <option value="ft-in">ft / in</option>
@@ -245,7 +245,7 @@ export function PhysicalFeaturesSection({
                           storyId: e.target.value || null,
                         })
                       }
-                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                     >
                       <option value="">No linked story</option>
                       {stories.map((s) => (
@@ -390,7 +390,7 @@ export function StoriesSection({
                     handleUpdateStory(story.id, { title: e.target.value })
                   }
                   placeholder="Title (e.g. First meeting)"
-                  className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 />
 
                 <textarea
@@ -463,7 +463,7 @@ export function StoriesSection({
                         }))
                       }
                       placeholder="Link a person by name"
-                      className="min-h-[44px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -627,7 +627,7 @@ export function PeopleSection({
             }
           }}
           placeholder="Name"
-          className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
         />
         <button
           type="button"
@@ -683,7 +683,7 @@ export function PeopleSection({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[15px] font-semibold text-[var(--color-ink)]">
+                  <p className="text-[0.9375rem] font-semibold text-[var(--color-ink)]">
                     {person.name.trim() || 'Unnamed person'}
                   </p>
                   <p className="text-xs text-[var(--color-ink-muted)]">
@@ -834,7 +834,7 @@ export function ResidenceHouseholdSection({
           value={nameInput}
           onChange={(e) => setNameInput(e.target.value)}
           placeholder="Someone else (name)"
-          className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
         />
         <button
           type="button"
@@ -901,7 +901,7 @@ export function BehaviourTagsSection({
             }
           }}
           placeholder="Add a tag"
-          className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
         />
         <button
           type="button"
@@ -1180,7 +1180,7 @@ export function LinkedRoutineEntriesSection({
                       handleUpdate(entry.id, { title: e.target.value })
                     }
                     placeholder={titlePlaceholder}
-                    className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                    className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                   />
                   <button
                     type="button"

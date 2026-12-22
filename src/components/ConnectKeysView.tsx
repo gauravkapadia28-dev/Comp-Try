@@ -8,6 +8,7 @@ import {
   type ProviderRole,
 } from '../constants/providers';
 import type { ProviderAssignments } from '../types/companion';
+import { useBackLayer } from '../utils/backLayers';
 
 interface ConnectKeysViewProps {
   assignments: ProviderAssignments;
@@ -61,10 +62,8 @@ export function ConnectKeysView({
   };
 
   const handleBack = () => {
-    if (checking) {
-      cancelCheck();
-      return;
-    }
+    // One Back leaves the open choice, cancelling any check still running in it.
+    if (checking) cancelCheck();
     if (openRole) {
       const prevRole = openRole;
       setOpenRole(null);
@@ -76,6 +75,9 @@ export function ConnectKeysView({
     }
     onReturn();
   };
+
+  // System Back closes the open choice first too, exactly like the Back button.
+  useBackLayer(openRole !== null, handleBack);
 
   const handleSkipOrDone = () => {
     if (checking) {
@@ -124,7 +126,7 @@ export function ConnectKeysView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={handleBack}
@@ -135,7 +137,7 @@ export function ConnectKeysView({
           <span>Back</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           Connect API keys
         </h1>
 
@@ -151,7 +153,7 @@ export function ConnectKeysView({
 
       <main className="flex flex-1 flex-col gap-5 px-5 pt-6 pb-10">
         <div className="space-y-2">
-          <p className="text-[15.5px] leading-relaxed text-[var(--color-ink)]">
+          <p className="text-[0.9688rem] leading-relaxed text-[var(--color-ink)]">
             You can choose either now and change it later.
           </p>
           <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">
@@ -195,10 +197,10 @@ export function ConnectKeysView({
                   className="flex min-h-[72px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15.5px] font-semibold text-[var(--color-ink)]">
+                    <span className="block text-[0.9688rem] font-semibold text-[var(--color-ink)]">
                       {copy.title}
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--color-ink-muted)]">
+                    <span className="mt-0.5 block text-[0.8125rem] text-[var(--color-ink-muted)]">
                       {copy.subtitle}
                     </span>
                   </span>
@@ -248,7 +250,7 @@ export function ConnectKeysView({
                               className="space-y-2.5 rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4"
                             >
                               <div className="flex items-baseline justify-between gap-2">
-                                <span className="text-[15px] font-semibold text-[var(--color-ink)]">
+                                <span className="text-[0.9375rem] font-semibold text-[var(--color-ink)]">
                                   {provider.name}
                                 </span>
                                 <span className="font-mono text-xs text-[var(--color-ink-muted)] tabular-nums">
