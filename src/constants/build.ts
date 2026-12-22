@@ -1,4 +1,5 @@
-export const BUILD_ID = 'pass-5-20261221.1';
+/** Keep in step with BUILD_ID in public/sw.js (checked by release.test.ts). */
+export const BUILD_ID = 'pass-7-20261222.1';
 export const STORAGE_KEY = 'companion.state.v1';
 export const ASSET_CACHE_NAME = `companion-assets-${BUILD_ID}`;
 export const BIO_WORD_LIMIT = 2000;

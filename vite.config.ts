@@ -12,10 +12,7 @@ function walkFiles(dir: string, root: string): string[] {
     if (entry.isDirectory()) {
       results.push(...walkFiles(full, root));
     } else {
-      const rel = '/' + path.relative(root, full).split(path.sep).join('/');
-      if (rel !== '/sw.js' && !rel.startsWith('/assets/aistudio/')) {
-        results.push(rel);
-      }
+      results.push(path.relative(root, full).split(path.sep).join('/'));
     }
   }
   return results;
@@ -23,6 +20,8 @@ function walkFiles(dir: string, root: string): string[] {
 
 export default defineConfig(() => {
   return {
+    // Relative paths let the same build run at a domain root or in a subfolder.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
@@ -36,14 +35,17 @@ export default defineConfig(() => {
           const swPath = path.join(distDir, 'sw.js');
           if (!fs.existsSync(swPath)) return;
           const assetsDir = path.join(distDir, 'assets');
+          // AI Studio attachments (the PRD and review notes) aren't part of the app.
+          fs.rmSync(path.join(assetsDir, 'aistudio'), {recursive: true, force: true});
           const assetUrls = walkFiles(assetsDir, distDir).filter(
             (u) => /\.(js|css|svg|png|woff2?|webmanifest)$/i.test(u)
           );
           const swSource = fs.readFileSync(swPath, 'utf-8');
-          const updated = swSource.replace(
-            '/* __PRECACHE_ASSETS__ */ []',
-            JSON.stringify(assetUrls)
-          );
+          const marker = '/* __PRECACHE_ASSETS__ */ []';
+          if (!swSource.includes(marker)) {
+            throw new Error('sw.js is missing its precache marker');
+          }
+          const updated = swSource.replace(marker, JSON.stringify(assetUrls));
           fs.writeFileSync(swPath, updated, 'utf-8');
         },
       },

@@ -56,6 +56,7 @@ import {
   buildActiveProfileFromDraft,
   buildPendingCharacterFromProfile,
   buildSampleReply,
+  commitTopicSharedEdits,
   createEmptyActivity,
   createEmptyDraft,
   createEmptyShift,
@@ -65,6 +66,7 @@ import {
   getInitialScreen,
   getNextGuidedTopic,
   getPendingEditTopicIds,
+  getPendingTopicIds,
   getPreviousGuidedTopic,
   getWordLimitStatus,
   isBlankActivity,
@@ -73,6 +75,7 @@ import {
   isBlankTopicData,
   isCharacterEditDifferent,
   isTopicEditDifferent,
+  mergeCharacterFields,
   validateActivation,
   validateTopicData,
 } from './utils/companionLogic';
@@ -96,13 +99,11 @@ import {
   type SearchableProfileSnapshot,
 } from './utils/profileLogic';
 import { clearAppState, loadAppState, saveAppState } from './utils/storage';
+import { getBackDepth } from './utils/backDepth';
+import { useHistorySync } from './hooks/useHistorySync';
+import { clearSampleState } from './sample/storage';
 
 type FirstVisitSheet = 'none' | 'scope' | 'confirm-start-over';
-
-interface HistoryPayload {
-  screen: ScreenId;
-  layer?: 'sheet';
-}
 
 function pendingCharToDraftView(
   pending: PendingCharacterEdit,
@@ -127,7 +128,11 @@ function pendingCharToDraftView(
   };
 }
 
-export default function App() {
+interface AppProps {
+  onOpenSample: () => void;
+}
+
+export default function App({ onOpenSample }: AppProps) {
   const initialLoad = useMemo(() => loadAppState(), []);
 
   const [isCorrupted, setIsCorrupted] = useState(initialLoad.status === 'corrupted');
@@ -135,8 +140,11 @@ export default function App() {
     initialLoad.status === 'corrupted' ? initialLoad.reason : null
   );
 
-  const initialState: PersistedAppState =
-    initialLoad.status === 'ok' ? initialLoad.state : createEmptyState();
+  const initialState: PersistedAppState = useMemo(() => {
+    const loaded = initialLoad.status === 'ok' ? initialLoad.state : createEmptyState();
+    // A saved companion always opens in Chat, so an interrupted side trip has no route left.
+    return loaded.activeProfile ? { ...loaded, navStack: [] } : loaded;
+  }, [initialLoad]);
 
   const [savedState, setSavedState] = useState<PersistedAppState>(initialState);
   const [screen, setScreen] = useState<ScreenId>(() =>
@@ -171,7 +179,6 @@ export default function App() {
   const [editDetailsFocus, setEditDetailsFocus] = useState<'guided' | 'optional'>(
     initialState.draft?.editDetailsFocus ?? 'guided'
   );
-  const [editDetailsCaller, setEditDetailsCaller] = useState<ScreenId>('character');
   const [missingNameReturnTopic, setMissingNameReturnTopic] = useState<TopicId | null>(
     null
   );
@@ -235,7 +242,6 @@ export default function App() {
   );
   const [focusDetailId, setFocusDetailId] = useState<string | null>(null);
   const [todayDayIndex, setTodayDayIndex] = useState<WeekdayIndex>(CHAT_CURRENT_DAY_INDEX);
-  const [careerReturnActivityId, setCareerReturnActivityId] = useState<string | null>(null);
 
   // Pass 5 Add a detail, Offline Search, and Keepsakes ideas sheets
   const [addDetailOpen, setAddDetailOpen] = useState(false);
@@ -288,6 +294,7 @@ export default function App() {
   }, [failNextSave]);
 
   const [prototypeOpen, setPrototypeOpen] = useState(false);
+  const [sampleBlocked, setSampleBlocked] = useState(false);
   const [firstVisitSheet, setFirstVisitSheet] = useState<FirstVisitSheet>('none');
   const [characterSheet, setCharacterSheet] = useState<CharacterSheet>('none');
   const [swStatus, setSwStatus] = useState<string>('Checking');
@@ -327,6 +334,12 @@ export default function App() {
   const draftSaveTimerRef = useRef<number | null>(null);
   const topicSaveTimerRef = useRef<number | null>(null);
   const chatSaveTimerRef = useRef<number | null>(null);
+  const pushSideTripRef = useRef<
+    (
+      topicId: TopicId,
+      options?: { focusId?: string | null; callerFocusId?: string | null }
+    ) => void
+  >(() => {});
 
   const workingDraftRef = useRef(workingDraft);
   const workingTopicRef = useRef(workingTopic);
@@ -338,14 +351,6 @@ export default function App() {
   const workingUnsentRef = useRef(workingUnsent);
   const savedStateRef = useRef(savedState);
   const screenRef = useRef(screen);
-  const sheetStateRef = useRef({
-    prototypeOpen,
-    helperSheetOpen,
-    addDetailOpen,
-    searchOpen,
-    firstVisitSheet,
-    characterSheet,
-  });
 
   useEffect(() => {
     workingDraftRef.current = workingDraft;
@@ -377,35 +382,6 @@ export default function App() {
   useEffect(() => {
     screenRef.current = screen;
   }, [screen]);
-  useEffect(() => {
-    sheetStateRef.current = {
-      prototypeOpen,
-      helperSheetOpen,
-      addDetailOpen,
-      searchOpen,
-      firstVisitSheet,
-      characterSheet,
-    };
-  }, [
-    prototypeOpen,
-    helperSheetOpen,
-    addDetailOpen,
-    searchOpen,
-    firstVisitSheet,
-    characterSheet,
-  ]);
-
-  const hasSheetOpen =
-    prototypeOpen ||
-    helperSheetOpen ||
-    addDetailOpen ||
-    searchOpen ||
-    firstVisitSheet !== 'none' ||
-    characterSheet !== 'none';
-
-  const hasSheetHistoryRef = useRef(false);
-  const ignoreNextPopRef = useRef(false);
-
   // Check service worker status cleanly for Prototype sheet
   useEffect(() => {
     if (!('serviceWorker' in navigator)) {
@@ -415,7 +391,7 @@ export default function App() {
     let mounted = true;
     const updateStatus = () => {
       navigator.serviceWorker
-        .getRegistration('/')
+        .getRegistration()
         .then((reg) => {
           if (!mounted) return;
           if (reg?.active) setSwStatus('Active');
@@ -436,39 +412,6 @@ export default function App() {
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
   }, []);
-
-  // Initialize history stack cleanly
-  useEffect(() => {
-    if (screen === 'chat') {
-      window.history.replaceState({ screen: 'chat' } satisfies HistoryPayload, '');
-    } else if (screen === 'character' || screen === 'topic') {
-      window.history.replaceState({ screen: 'first-visit' } satisfies HistoryPayload, '');
-      window.history.pushState({ screen } satisfies HistoryPayload, '');
-    } else {
-      window.history.replaceState({ screen: 'first-visit' } satisfies HistoryPayload, '');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Push transient history entry whenever a sheet opens
-  useEffect(() => {
-    if (hasSheetOpen && !hasSheetHistoryRef.current) {
-      window.history.pushState(
-        { screen: screenRef.current, layer: 'sheet' } satisfies HistoryPayload,
-        ''
-      );
-      hasSheetHistoryRef.current = true;
-    } else if (!hasSheetOpen && hasSheetHistoryRef.current) {
-      hasSheetHistoryRef.current = false;
-      if (
-        window.history.state &&
-        (window.history.state as HistoryPayload).layer === 'sheet'
-      ) {
-        ignoreNextPopRef.current = true;
-        window.history.back();
-      }
-    }
-  }, [hasSheetOpen]);
 
   const consumeFailFlag = useCallback(() => {
     failNextSaveRef.current = false;
@@ -494,13 +437,10 @@ export default function App() {
     [consumeFailFlag]
   );
 
-  const navigateScreen = useCallback((next: ScreenId, mode: 'push' | 'replace' = 'push') => {
+  // Browser history follows from the resulting screen (see useHistorySync below).
+  const navigateScreen = useCallback((next: ScreenId) => {
     setScreen(next);
-    if (mode === 'push') {
-      window.history.pushState({ screen: next } satisfies HistoryPayload, '');
-    } else {
-      window.history.replaceState({ screen: next } satisfies HistoryPayload, '');
-    }
+    screenRef.current = next;
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -553,11 +493,7 @@ export default function App() {
       }
 
       // Creation mode -> save into draft
-      const mergedDraft: CharacterDraft = {
-        ...draftToSave,
-        topics: draftToSave.topics ?? currentSaved.draft?.topics ?? {},
-        lastTopic: 'character',
-      };
+      const mergedDraft = mergeCharacterFields(currentSaved.draft, draftToSave);
       const nextDraft = isBlankDraft(mergedDraft) ? null : mergedDraft;
       const nextState: PersistedAppState = {
         ...currentSaved,
@@ -575,18 +511,15 @@ export default function App() {
     [commitState]
   );
 
-  const scheduleCharacterSave = useCallback(
-    (draftToSave: CharacterDraft) => {
-      if (draftSaveTimerRef.current !== null) {
-        window.clearTimeout(draftSaveTimerRef.current);
-      }
-      draftSaveTimerRef.current = window.setTimeout(() => {
-        draftSaveTimerRef.current = null;
-        persistCharacterNow(draftToSave);
-      }, 360);
-    },
-    [persistCharacterNow]
-  );
+  const scheduleCharacterSave = useCallback(() => {
+    if (draftSaveTimerRef.current !== null) {
+      window.clearTimeout(draftSaveTimerRef.current);
+    }
+    draftSaveTimerRef.current = window.setTimeout(() => {
+      draftSaveTimerRef.current = null;
+      persistCharacterNow(workingDraftRef.current);
+    }, 360);
+  }, [persistCharacterNow]);
 
   // Persist Topic draft (creation OR private post-activation pendingEdits.topics)
   const persistTopicNow = useCallback(
@@ -804,6 +737,18 @@ export default function App() {
           ? { ...currentSaved.draft }
           : { ...workingDraftRef.current };
       }
+      // Reopening the app should land here again, not on a topic already left behind. The
+      // name detour is different: it belongs to the topic that sent the user here.
+      const savedDraft = currentSaved.draft;
+      if (
+        !currentSaved.activeProfile &&
+        savedDraft &&
+        !options?.returnTopic &&
+        (savedDraft.lastTopic ?? 'character') !== 'character'
+      ) {
+        commitState({ ...currentSaved, draft: { ...savedDraft, lastTopic: 'character' } });
+        nextDraft = { ...nextDraft, lastTopic: 'character' };
+      }
       setWorkingDraft(nextDraft);
       workingDraftRef.current = nextDraft;
       setLastValidBio(getBioLimitStatus(nextDraft.bio).isOverLimit ? '' : nextDraft.bio);
@@ -812,7 +757,7 @@ export default function App() {
       setNameError(options?.focusNameError ?? null);
       setCharacterCaller(caller);
       setMissingNameReturnTopic(options?.returnTopic ?? null);
-      navigateScreen('character', 'push');
+      navigateScreen('character');
       if (options?.focusNameError) {
         setFocusRequest((prev) => ({
           field: 'name',
@@ -822,7 +767,7 @@ export default function App() {
         setFocusRequest(null);
       }
     },
-    [navigateScreen]
+    [commitState, navigateScreen]
   );
 
   // Open any of the 11 non-Character topics
@@ -889,6 +834,10 @@ export default function App() {
       setTopicSaveError(null);
       setTopicLimitError(null);
 
+      // Outside a side trip there is nothing to return to, so drop any leftover route.
+      const navStack = caller === 'topic' ? currentSaved.navStack : [];
+      const droppedRoute = (currentSaved.navStack?.length ?? 0) !== (navStack?.length ?? 0);
+
       // Update lastTopic on existing creation draft so relaunch resumes cleanly
       if (mode !== 'active-edit' && currentSaved.draft && !isBlankDraft(currentSaved.draft)) {
         const updatedDraft: CharacterDraft = {
@@ -898,20 +847,22 @@ export default function App() {
         commitState({
           ...currentSaved,
           draft: updatedDraft,
+          navStack,
           updatedAt: new Date().toISOString(),
         });
+      } else if (droppedRoute) {
+        commitState({ ...currentSaved, navStack });
       }
 
-      navigateScreen('topic', 'push');
+      navigateScreen('topic');
     },
     [commitState, navigateScreen]
   );
 
   const openEditDetails = useCallback(
-    (caller: ScreenId, focus: 'guided' | 'optional' = 'guided') => {
-      setEditDetailsCaller(caller);
+    (focus: 'guided' | 'optional' = 'guided') => {
       setEditDetailsFocus(focus);
-      navigateScreen('edit-details', 'push');
+      navigateScreen('edit-details');
     },
     [navigateScreen]
   );
@@ -921,9 +872,25 @@ export default function App() {
       setConnectKeysCaller(caller);
       setConnectKeysInitialRole(initialRole);
       setKeysSaveError(null);
-      navigateScreen('connect-keys', 'push');
+      navigateScreen('connect-keys');
     },
     [navigateScreen]
+  );
+
+  // Returning from the missing-name detour keeps the side trip the user was on.
+  const returnToTopicFromNameDetour = useCallback(
+    (returnTopic: TopicId) => {
+      setMissingNameReturnTopic(null);
+      const onSideTrip = (savedStateRef.current.navStack?.length ?? 0) > 0;
+      openTopicEditor(
+        returnTopic,
+        onSideTrip || TOPIC_DEFINITIONS[returnTopic].group === 'optional'
+          ? 'creation-direct'
+          : 'creation-guided',
+        onSideTrip ? 'topic' : 'edit-details'
+      );
+    },
+    [openTopicEditor]
   );
 
   // Back from Character (handles missing-name detour, active edit, and creation mode)
@@ -953,36 +920,26 @@ export default function App() {
     setBioError(null);
 
     if (missingNameReturnTopic) {
-      const returnTopic = missingNameReturnTopic;
-      setMissingNameReturnTopic(null);
-      openTopicEditor(
-        returnTopic,
-        TOPIC_DEFINITIONS[returnTopic].group === 'optional'
-          ? 'creation-direct'
-          : 'creation-guided',
-        'edit-details'
-      );
+      returnToTopicFromNameDetour(missingNameReturnTopic);
       return;
     }
 
     if (savedStateRef.current.activeProfile) {
       navigateScreen(
-        characterCaller === 'companion-page' ? 'companion-page' : 'edit-details',
-        'replace'
+        characterCaller === 'companion-page' ? 'companion-page' : 'edit-details'
       );
       return;
     }
 
     navigateScreen(
-      characterCaller === 'edit-details' ? 'edit-details' : 'first-visit',
-      'replace'
+      characterCaller === 'edit-details' ? 'edit-details' : 'first-visit'
     );
   }, [
     characterCaller,
     missingNameReturnTopic,
     navigateScreen,
-    openTopicEditor,
     persistCharacterNow,
+    returnToTopicFromNameDetour,
     saveError,
   ]);
 
@@ -1005,8 +962,7 @@ export default function App() {
       setBioError(null);
       setCharacterSheet('none');
       navigateScreen(
-        characterCaller === 'companion-page' ? 'companion-page' : 'edit-details',
-        'replace'
+        characterCaller === 'companion-page' ? 'companion-page' : 'edit-details'
       );
       return;
     }
@@ -1021,8 +977,71 @@ export default function App() {
     setNameError(null);
     setBioError(null);
     setCharacterSheet('none');
-    navigateScreen('first-visit', 'replace');
+    navigateScreen('first-visit');
   }, [characterCaller, navigateScreen]);
+
+  // Restart-safe return from a side trip (e.g. Friends -> Life Story -> Relationship,
+  // or Hours -> Career). Returns false when the current topic isn't a side trip.
+  const returnFromSideTrip = useCallback((): boolean => {
+    const saved = savedStateRef.current;
+    const { popped, nextStack } = popNavFrame(saved.navStack);
+    if (!popped) return false;
+
+    const updatedDraft =
+      saved.draft && popped.screen === 'topic' && popped.topicId && popped.topicId !== 'character'
+        ? {
+            ...saved.draft,
+            lastTopic: popped.topicId,
+            lastFocusId: popped.focusId ?? null,
+            topics: popped.openDetail
+              ? {
+                  ...(saved.draft.topics ?? {}),
+                  [popped.topicId]: {
+                    ...(saved.draft.topics?.[popped.topicId] ?? createEmptyTopicData()),
+                    openDetail: popped.openDetail,
+                  },
+                }
+              : saved.draft.topics,
+          }
+        : saved.draft;
+    commitState({
+      ...saved,
+      draft: updatedDraft,
+      navStack: nextStack,
+      updatedAt: new Date().toISOString(),
+    });
+
+    if (popped.screen === 'topic' && popped.topicId && popped.topicId !== 'character') {
+      const focusId = popped.focusId ?? null;
+      openTopicEditor(
+        popped.topicId,
+        popped.routeMode ?? (saved.activeProfile ? 'active-edit' : 'creation-direct'),
+        nextStack.length > 0 ? 'topic' : saved.activeProfile ? 'edit-details' : 'character',
+        {
+          focusShiftId: popped.topicId === 'routines' ? focusId : null,
+          focusActivityId: popped.topicId === 'career' ? focusId : null,
+        }
+      );
+      setFocusEntityId(focusId);
+      if (popped.openDetail) {
+        setWorkingTopic((prev) => {
+          const synced = { ...prev, openDetail: popped.openDetail ?? null };
+          workingTopicRef.current = synced;
+          return synced;
+        });
+      }
+      return true;
+    }
+    if (popped.screen === 'character') {
+      openCharacterEditor(saved.activeProfile ? 'edit-details' : 'first-visit');
+      return true;
+    }
+    if (popped.screen === 'edit-details') {
+      openEditDetails('optional');
+      return true;
+    }
+    return false;
+  }, [commitState, openCharacterEditor, openEditDetails, openTopicEditor]);
 
   // Back from TopicEditor (keeps private draft alive after activation!)
   const handleBackFromTopic = useCallback(() => {
@@ -1035,93 +1054,24 @@ export default function App() {
     const topicId = activeTopicIdRef.current;
     const caller = topicCallerRef.current;
 
-    // Restart-safe navStack pop for direct side trips (e.g. Friends -> Life Story -> Relationship)
-    const saved = savedStateRef.current;
-    if (
-      (saved.navStack?.length ?? 0) > 0 &&
-      (mode === 'creation-direct' || caller === 'topic')
-    ) {
-      const { popped, nextStack } = popNavFrame(saved.navStack);
-      if (popped) {
-        const updatedDraft =
-          saved.draft && popped.screen === 'topic' && popped.topicId && popped.topicId !== 'character'
-            ? {
-                ...saved.draft,
-                lastTopic: popped.topicId,
-                lastFocusId: popped.focusId ?? null,
-                topics: popped.openDetail
-                  ? {
-                      ...(saved.draft.topics ?? {}),
-                      [popped.topicId]: {
-                        ...(saved.draft.topics?.[popped.topicId] ?? createEmptyTopicData()),
-                        openDetail: popped.openDetail,
-                      },
-                    }
-                  : saved.draft.topics,
-              }
-            : saved.draft;
-        commitState({
-          ...saved,
-          draft: updatedDraft,
-          navStack: nextStack,
-          updatedAt: new Date().toISOString(),
-        });
-        if (popped.screen === 'topic' && popped.topicId && popped.topicId !== 'character') {
-          openTopicEditor(
-            popped.topicId,
-            popped.routeMode ?? (saved.activeProfile ? 'active-edit' : 'creation-direct'),
-            nextStack.length > 0 ? 'topic' : saved.activeProfile ? 'edit-details' : 'character',
-            { focusShiftId: popped.topicId === 'routines' ? popped.focusId ?? null : null }
-          );
-          setFocusEntityId(popped.focusId ?? null);
-          if (popped.openDetail) {
-            setWorkingTopic((prev) => {
-              const synced = { ...prev, openDetail: popped.openDetail ?? null };
-              workingTopicRef.current = synced;
-              return synced;
-            });
-          }
-          return;
-        }
-        if (popped.screen === 'character') {
-          openCharacterEditor('first-visit');
-          return;
-        }
-        if (popped.screen === 'edit-details') {
-          openEditDetails(saved.activeProfile ? 'companion-page' : 'character', 'optional');
-          return;
-        }
-      }
-    }
-
-    // Returning from Routines opened via Career -> Hours or Today
-    if (topicId === 'routines' && caller === 'today') {
-      navigateScreen('today', 'replace');
+    if ((mode === 'creation-direct' || caller === 'topic') && returnFromSideTrip()) {
       return;
     }
-    if (topicId === 'routines' && caller === 'topic') {
-      openTopicEditor(
-        'career',
-        mode === 'active-edit' ? 'active-edit' : 'creation-direct',
-        savedStateRef.current.activeProfile ? 'edit-details' : 'character',
-        { focusActivityId: careerReturnActivityId }
-      );
+
+    if (topicId === 'routines' && caller === 'today') {
+      navigateScreen('today');
       return;
     }
 
     if (mode === 'active-edit') {
       navigateScreen(
-        caller === 'companion-page' ? 'companion-page' : 'edit-details',
-        'replace'
+        caller === 'companion-page' ? 'companion-page' : 'edit-details'
       );
       return;
     }
 
     if (mode === 'creation-direct') {
-      openEditDetails(
-        'character',
-        TOPIC_DEFINITIONS[topicId].group === 'optional' ? 'optional' : 'guided'
-      );
+      openEditDetails(TOPIC_DEFINITIONS[topicId].group === 'optional' ? 'optional' : 'guided');
       return;
     }
 
@@ -1133,85 +1083,134 @@ export default function App() {
       openTopicEditor(prev, 'creation-guided', 'character');
     }
   }, [
-    careerReturnActivityId,
-    commitState,
     navigateScreen,
     openCharacterEditor,
     openEditDetails,
     openTopicEditor,
     persistTopicNow,
+    returnFromSideTrip,
   ]);
 
-  // Hardware/browser Back listener
-  useEffect(() => {
-    const onPopState = () => {
-      if (ignoreNextPopRef.current) {
-        ignoreNextPopRef.current = false;
-        return;
+  const handleReturnFromConnectKeys = useCallback(() => {
+    navigateScreen(connectKeysCaller);
+    if (returnToHelperAfterConnectRef.current) {
+      returnToHelperAfterConnectRef.current = false;
+      const restored = savedStateRef.current.helperMemory?.composer;
+      if (restored) {
+        setHelperComposer(restored);
       }
-      const sheets = sheetStateRef.current;
-      if (sheets.prototypeOpen) {
-        hasSheetHistoryRef.current = false;
-        setPrototypeOpen(false);
-        return;
-      }
-      if (sheets.helperSheetOpen) {
-        hasSheetHistoryRef.current = false;
-        setHelperSheetOpen(false);
-        return;
-      }
-      if (sheets.searchOpen) {
-        hasSheetHistoryRef.current = false;
-        setSearchOpen(false);
-        return;
-      }
-      if (sheets.addDetailOpen) {
-        hasSheetHistoryRef.current = false;
-        setAddDetailOpen(false);
-        return;
-      }
-      if (sheets.firstVisitSheet !== 'none') {
-        hasSheetHistoryRef.current = false;
-        setFirstVisitSheet('none');
-        return;
-      }
-      if (sheets.characterSheet !== 'none') {
-        hasSheetHistoryRef.current = false;
-        setCharacterSheet('none');
-        return;
-      }
+      setHelperSheetMode('request');
+      setHelperSheetOpen(true);
+    }
+  }, [connectKeysCaller, navigateScreen]);
 
-      const cur = screenRef.current;
-      if (cur === 'character') {
+  // One Back route for the phone's Back gesture and every on-screen Back button.
+  // Open sheets and provider choices close first (see useBackLayer).
+  const handleBack = useCallback(() => {
+    switch (screenRef.current) {
+      case 'character':
         handleRequestBackFromCharacter();
-      } else if (cur === 'topic') {
+        return;
+      case 'topic':
         handleBackFromTopic();
-      } else if (cur === 'edit-details') {
-        if (savedStateRef.current.activeProfile) {
-          navigateScreen('companion-page', 'replace');
-        } else {
-          navigateScreen(editDetailsCaller === 'first-visit' ? 'first-visit' : 'character', 'replace');
-        }
-      } else if (cur === 'today') {
-        navigateScreen('companion-page', 'replace');
-      } else if (cur === 'companion-page' || cur === 'settings') {
-        navigateScreen('chat', 'replace');
-      } else if (cur === 'connect-keys') {
-        navigateScreen(connectKeysCaller, 'replace');
-      } else if (cur === 'chat') {
-        // Back from Chat must NEVER replay creation
-        window.history.replaceState({ screen: 'chat' } satisfies HistoryPayload, '');
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+        return;
+      case 'edit-details':
+        if (savedStateRef.current.activeProfile) navigateScreen('companion-page');
+        else openCharacterEditor('first-visit');
+        return;
+      case 'today':
+        navigateScreen('companion-page');
+        return;
+      case 'companion-page':
+      case 'settings':
+        navigateScreen('chat');
+        return;
+      case 'connect-keys':
+        handleReturnFromConnectKeys();
+        return;
+      default:
+        // First visit and Chat are home. Back from here leaves the app.
+        return;
+    }
   }, [
-    connectKeysCaller,
-    editDetailsCaller,
     handleBackFromTopic,
     handleRequestBackFromCharacter,
+    handleReturnFromConnectKeys,
     navigateScreen,
+    openCharacterEditor,
   ]);
+
+  useHistorySync(
+    getBackDepth({
+      screen,
+      isActive: savedState.activeProfile !== null,
+      topicId: activeTopicId,
+      topicMode,
+      topicCaller,
+      characterCaller,
+      connectKeysCaller,
+      missingNameReturnTopic,
+      navStack: savedState.navStack ?? [],
+    }),
+    handleBack
+  );
+
+  // Writes anything still waiting out the short save delay. False if a save failed.
+  const flushPendingSaves = useCallback((): boolean => {
+    let ok = true;
+    if (draftSaveTimerRef.current !== null) {
+      ok = persistCharacterNow(workingDraftRef.current).ok && ok;
+    }
+    if (topicSaveTimerRef.current !== null) {
+      ok = persistTopicNow(activeTopicIdRef.current, workingTopicRef.current).ok && ok;
+    }
+    if (chatSaveTimerRef.current !== null) {
+      ok = persistUnsentNow(workingUnsentRef.current) && ok;
+    }
+    return ok;
+  }, [persistCharacterNow, persistTopicNow, persistUnsentNow]);
+
+  // A request still running when this session closes reopens as "try again", never as a
+  // late result written over newer work.
+  useEffect(
+    () => () => {
+      if (helperTimerRef.current !== null) window.clearTimeout(helperTimerRef.current);
+      if (keepsakeIdeasTimerRef.current !== null) {
+        window.clearTimeout(keepsakeIdeasTimerRef.current);
+      }
+    },
+    []
+  );
+
+  // The sample replaces this screen, so only leave once everything visible is saved.
+  const handleOpenSample = useCallback(() => {
+    const saved = flushPendingSaves();
+    const hasUnsavedWork =
+      !saved ||
+      saveError !== null ||
+      topicSaveError !== null ||
+      chatSaveError !== null ||
+      getBioLimitStatus(workingDraftRef.current.bio).isOverLimit;
+    if (hasUnsavedWork) {
+      setSampleBlocked(true);
+      return;
+    }
+    setSampleBlocked(false);
+    onOpenSample();
+  }, [chatSaveError, flushPendingSaves, onOpenSample, saveError, topicSaveError]);
+
+  // Closing the app or switching away can land inside that delay too.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingSaves();
+    };
+    window.addEventListener('pagehide', flushPendingSaves);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingSaves);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushPendingSaves]);
 
   // Character field edits
   const handleUpdateDraftField = useCallback(
@@ -1231,7 +1230,7 @@ export default function App() {
           updatedAt: new Date().toISOString(),
         };
         workingDraftRef.current = updated;
-        scheduleCharacterSave(updated);
+        scheduleCharacterSave();
         return updated;
       });
     },
@@ -1264,7 +1263,7 @@ export default function App() {
         };
         workingDraftRef.current = updated;
         if (savedStateRef.current.activeProfile || !isBlankDraft(updated)) {
-          scheduleCharacterSave(updated);
+          scheduleCharacterSave();
         }
         return updated;
       });
@@ -1319,8 +1318,7 @@ export default function App() {
     setNameError(null);
     setBioError(null);
     navigateScreen(
-      characterCaller === 'companion-page' ? 'companion-page' : 'edit-details',
-      'replace'
+      characterCaller === 'companion-page' ? 'companion-page' : 'edit-details'
     );
   }, [characterCaller, commitState, navigateScreen]);
 
@@ -1343,8 +1341,7 @@ export default function App() {
     setNameError(null);
     setBioError(null);
     navigateScreen(
-      characterCaller === 'companion-page' ? 'companion-page' : 'edit-details',
-      'replace'
+      characterCaller === 'companion-page' ? 'companion-page' : 'edit-details'
     );
   }, [characterCaller, commitState, navigateScreen]);
 
@@ -1517,11 +1514,12 @@ export default function App() {
         setWorkingShifts(nextShifts);
         persistScheduleListsNow(workingActivitiesRef.current, nextShifts);
       }
-      setCareerReturnActivityId(activityId);
-      const mode = savedStateRef.current.activeProfile ? 'active-edit' : 'creation-direct';
-      openTopicEditor('routines', mode, 'topic', { focusShiftId: targetShiftId });
+      pushSideTripRef.current('routines', {
+        focusId: targetShiftId,
+        callerFocusId: activityId,
+      });
     },
-    [openTopicEditor, persistScheduleListsNow]
+    [persistScheduleListsNow]
   );
 
   const handleSaveActiveTopic = useCallback(() => {
@@ -1570,49 +1568,19 @@ export default function App() {
       delete nextPendingEdits.shifts;
     }
 
-    // Commit any Pass 5 shared profile fields edited while active
-    const mergedExtras: ProfileSharedExtras = {
-      people: saved.pendingEdits.people ?? saved.activeProfile.people ?? [],
-      stories: saved.pendingEdits.stories ?? saved.activeProfile.stories ?? [],
-      residentPersonIds:
-        saved.pendingEdits.residentPersonIds ?? saved.activeProfile.residentPersonIds ?? [],
-      height: saved.pendingEdits.height ?? saved.activeProfile.height,
-      marks: saved.pendingEdits.marks ?? saved.activeProfile.marks ?? [],
-      behaviourTags:
-        saved.pendingEdits.behaviourTags ?? saved.activeProfile.behaviourTags ?? [],
-      textingPref: saved.pendingEdits.textingPref ?? saved.activeProfile.textingPref,
-      familyEntries:
-        saved.pendingEdits.familyEntries ?? saved.activeProfile.familyEntries ?? [],
-      interestEntries:
-        saved.pendingEdits.interestEntries ?? saved.activeProfile.interestEntries ?? [],
-      customDetails:
-        saved.pendingEdits.customDetails ?? saved.activeProfile.customDetails ?? [],
-      meetingStoryId:
-        saved.pendingEdits.meetingStoryId ?? saved.activeProfile.meetingStoryId ?? null,
-    };
-    if (topicId === 'friends' || topicId === 'family') delete nextPendingEdits.people;
-    if (topicId === 'life-story') delete nextPendingEdits.stories;
-    if (topicId === 'residence') delete nextPendingEdits.residentPersonIds;
-    if (topicId === 'physical-features') {
-      delete nextPendingEdits.height;
-      delete nextPendingEdits.marks;
-    }
-    if (topicId === 'behaviour') delete nextPendingEdits.behaviourTags;
-    if (topicId === 'how-they-text') delete nextPendingEdits.textingPref;
-    if (topicId === 'family') delete nextPendingEdits.familyEntries;
-    if (topicId === 'interests') delete nextPendingEdits.interestEntries;
+    // Apply only this topic's shared details. Other topics' drafts stay private.
+    const committed = commitTopicSharedEdits(topicId, saved.activeProfile, nextPendingEdits);
 
     // Preserve earlier Chat messages and unsent composer untouched on every Save
     const nextState: PersistedAppState = {
       ...saved,
       activeProfile: {
-        ...saved.activeProfile,
-        ...mergedExtras,
+        ...committed.profile,
         topics: nextTopics,
         activities: nextActiveActivities,
         shifts: nextActiveShifts,
       },
-      pendingEdits: nextPendingEdits,
+      pendingEdits: committed.pendingEdits,
       updatedAt: new Date().toISOString(),
     };
     const res = commitState(nextState);
@@ -1632,20 +1600,14 @@ export default function App() {
     setTopicLimitError(null);
 
     if (topicId === 'routines' && caller === 'today') {
-      navigateScreen('today', 'replace');
+      navigateScreen('today');
       return;
     }
-    if (topicId === 'routines' && caller === 'topic') {
-      openTopicEditor('career', 'active-edit', 'edit-details', {
-        focusActivityId: careerReturnActivityId,
-      });
-      return;
-    }
+    if (caller === 'topic' && returnFromSideTrip()) return;
     navigateScreen(
-      caller === 'companion-page' ? 'companion-page' : 'edit-details',
-      'replace'
+      caller === 'companion-page' ? 'companion-page' : 'edit-details'
     );
-  }, [careerReturnActivityId, commitState, navigateScreen, openTopicEditor]);
+  }, [commitState, navigateScreen, returnFromSideTrip]);
 
   const handleCancelActiveTopic = useCallback(() => {
     if (topicSaveTimerRef.current !== null) {
@@ -1695,20 +1657,14 @@ export default function App() {
     setTopicLimitError(null);
 
     if (topicId === 'routines' && caller === 'today') {
-      navigateScreen('today', 'replace');
+      navigateScreen('today');
       return;
     }
-    if (topicId === 'routines' && caller === 'topic') {
-      openTopicEditor('career', 'active-edit', 'edit-details', {
-        focusActivityId: careerReturnActivityId,
-      });
-      return;
-    }
+    if (caller === 'topic' && returnFromSideTrip()) return;
     navigateScreen(
-      caller === 'companion-page' ? 'companion-page' : 'edit-details',
-      'replace'
+      caller === 'companion-page' ? 'companion-page' : 'edit-details'
     );
-  }, [careerReturnActivityId, commitState, navigateScreen, openTopicEditor]);
+  }, [commitState, navigateScreen, returnFromSideTrip]);
 
   // Start chatting from ANY creation screen (Character, Topic, Edit details)
   const handleStartChatting = useCallback(
@@ -1795,6 +1751,7 @@ export default function App() {
         draft: null,
         activeProfile: profile,
         pendingEdits: { topics: {} },
+        navStack: [],
         updatedAt: nowIso,
       };
       const res = commitState(nextState);
@@ -1812,8 +1769,7 @@ export default function App() {
       setWorkingUnsent(nextState.unsentMessage);
       setCharacterSheet('none');
       setConnectionNotice(null);
-      // Replace history cleanly so Back from Chat never replays creation
-      navigateScreen('chat', 'replace');
+      navigateScreen('chat');
     },
     [commitState, navigateScreen, openCharacterEditor, persistTopicNow]
   );
@@ -1968,6 +1924,7 @@ export default function App() {
     chatSaveTimerRef.current = null;
 
     clearAppState();
+    clearSampleState();
     const empty = createEmptyState();
     savedStateRef.current = empty;
     setSavedState(empty);
@@ -1984,7 +1941,6 @@ export default function App() {
     setWorkingShifts([]);
     setFocusActivityId(null);
     setFocusShiftId(null);
-    setCareerReturnActivityId(null);
     setTodayDayIndex(CHAT_CURRENT_DAY_INDEX);
     setLastValidTopicValues({ primary: '', d1: '', d2: '', d3: '' });
     workingUnsentRef.current = '';
@@ -2045,7 +2001,7 @@ export default function App() {
     setFirstVisitSheet('none');
     setCharacterSheet('none');
     setPrototypeOpen(false);
-    navigateScreen('first-visit', 'replace');
+    navigateScreen('first-visit');
   }, [navigateScreen]);
 
   // --- Pass 5 Shared profile extras, side trips, Add a detail, Search, Keepsakes ideas ---
@@ -2130,11 +2086,12 @@ export default function App() {
             updatedAt: nowIso,
           };
         }
-        commitState({
+        const res = commitState({
           ...saved,
           pendingEdits: nextPending,
           updatedAt: nowIso,
         });
+        setTopicSaveError(res.ok ? null : res.error);
         return;
       }
 
@@ -2162,11 +2119,12 @@ export default function App() {
       };
       workingDraftRef.current = nextDraft;
       setWorkingDraft(nextDraft);
-      commitState({
+      const res = commitState({
         ...saved,
         draft: isBlankDraft(nextDraft) ? null : nextDraft,
         updatedAt: nowIso,
       });
+      setTopicSaveError(res.ok ? null : res.error);
     },
     [commitState]
   );
@@ -2174,7 +2132,11 @@ export default function App() {
   const pushSideTripToTopic = useCallback(
     (
       targetTopicId: TopicId,
-      options?: { focusId?: string | null; callerOpenDetail?: 'd1' | 'd2' | 'd3' | null }
+      options?: {
+        focusId?: string | null;
+        callerFocusId?: string | null;
+        callerOpenDetail?: 'd1' | 'd2' | 'd3' | null;
+      }
     ) => {
       // Flush current topic text so Back always restores exact wording & disclosure
       if (screenRef.current === 'topic') {
@@ -2194,7 +2156,7 @@ export default function App() {
               screen: 'topic',
               topicId: activeTopicIdRef.current,
               routeMode: topicModeRef.current,
-              focusId: focusEntityId,
+              focusId: options?.callerFocusId ?? focusEntityId,
               openDetail: options?.callerOpenDetail ?? workingTopicRef.current.openDetail,
             }
           : {
@@ -2221,11 +2183,15 @@ export default function App() {
       openTopicEditor(
         targetTopicId,
         saved.activeProfile ? 'active-edit' : 'creation-direct',
-        'topic'
+        'topic',
+        { focusShiftId: targetTopicId === 'routines' ? options?.focusId ?? null : null }
       );
     },
     [commitState, focusEntityId, openTopicEditor, persistTopicNow]
   );
+  useEffect(() => {
+    pushSideTripRef.current = pushSideTripToTopic;
+  }, [pushSideTripToTopic]);
 
   const handleOpenMeetingInLifeStory = useCallback(() => {
     const extras = getLiveExtras();
@@ -2320,7 +2286,6 @@ export default function App() {
           persistExtrasPatch({ interestEntries: next });
         }
       }
-      setFocusShiftId(targetShiftId);
       pushSideTripToTopic('routines', { focusId: targetShiftId });
     },
     [getLiveExtras, persistExtrasPatch, persistScheduleListsNow, pushSideTripToTopic]
@@ -2485,7 +2450,7 @@ export default function App() {
       setSearchOpen(false);
       if (result.kind === 'custom-detail') {
         setFocusDetailId(result.entryId ?? null);
-        openEditDetails(savedStateRef.current.activeProfile ? 'companion-page' : 'character', 'optional');
+        openEditDetails('optional');
       } else if (result.kind === 'bio') {
         if (result.sourceSpan && result.sourceQuote) {
           setHighlightedBioSpan({ span: result.sourceSpan, quote: result.sourceQuote });
@@ -2944,10 +2909,7 @@ export default function App() {
     setBioReturnTarget(null);
     if (target?.kind === 'detail') {
       setFocusDetailId(target.detailId);
-      openEditDetails(
-        savedStateRef.current.activeProfile ? 'companion-page' : 'character',
-        'optional'
-      );
+      openEditDetails('optional');
       if (target.reopenSearch) {
         window.setTimeout(() => setSearchOpen(true), 0);
       }
@@ -3071,25 +3033,17 @@ export default function App() {
               const res = persistCharacterNow(workingDraftRef.current);
               if (!res.ok) return;
             }
-            openEditDetails('character', 'guided');
+            openEditDetails('guided');
           }}
           onBackConfirmed={handleBackConfirmed}
-          onRequestBack={handleRequestBackFromCharacter}
+          onRequestBack={handleBack}
           onSkip={() => {
             if (!isBlankDraft(workingDraftRef.current)) {
               const res = persistCharacterNow(workingDraftRef.current);
               if (!res.ok) return;
             }
             if (missingNameReturnTopic) {
-              const returnTopic = missingNameReturnTopic;
-              setMissingNameReturnTopic(null);
-              openTopicEditor(
-                returnTopic,
-                TOPIC_DEFINITIONS[returnTopic].group === 'optional'
-                  ? 'creation-direct'
-                  : 'creation-guided',
-                'edit-details'
-              );
+              returnToTopicFromNameDetour(missingNameReturnTopic);
               return;
             }
             openTopicEditor('relationship', 'creation-guided', 'character');
@@ -3141,13 +3095,7 @@ export default function App() {
           activeProfile={savedState.activeProfile}
           pendingEdits={savedState.pendingEdits}
           focusSection={editDetailsFocus}
-          onBack={() => {
-            if (savedState.activeProfile) {
-              navigateScreen('companion-page', 'replace');
-            } else {
-              openCharacterEditor('first-visit');
-            }
-          }}
+          onBack={handleBack}
           onSkip={() => handleStartChatting('edit-details')}
           onOpenTopic={(topicId: EditableTopicId) => {
             if (topicId === 'character') {
@@ -3212,26 +3160,14 @@ export default function App() {
           data={workingTopic}
           lastValidValues={lastValidTopicValues}
           hasPendingPrivateDraft={
-            Boolean(savedState.pendingEdits.topics[activeTopicId]) ||
-            (activeTopicId === 'career' && savedState.pendingEdits.activities !== undefined) ||
-            (activeTopicId === 'routines' && savedState.pendingEdits.shifts !== undefined) ||
-            ((activeTopicId === 'friends' || activeTopicId === 'family') &&
-              savedState.pendingEdits.people !== undefined) ||
-            (activeTopicId === 'life-story' && savedState.pendingEdits.stories !== undefined) ||
-            (activeTopicId === 'residence' &&
-              savedState.pendingEdits.residentPersonIds !== undefined) ||
+            getPendingTopicIds(savedState.pendingEdits, savedState.activeProfile).includes(
+              activeTopicId
+            ) ||
             (activeTopicId === 'physical-features' &&
-              (savedState.pendingEdits.height !== undefined ||
-                savedState.pendingEdits.marks !== undefined)) ||
-            (activeTopicId === 'behaviour' &&
-              savedState.pendingEdits.behaviourTags !== undefined) ||
-            (activeTopicId === 'how-they-text' &&
-              savedState.pendingEdits.textingPref !== undefined) ||
-            (activeTopicId === 'family' && savedState.pendingEdits.familyEntries !== undefined) ||
-            (activeTopicId === 'interests' &&
-              savedState.pendingEdits.interestEntries !== undefined) ||
-            (activeTopicId === 'relationship' &&
-              savedState.pendingEdits.meetingStoryId !== undefined)
+              savedState.activeProfile !== null &&
+              savedState.pendingEdits.character !== undefined &&
+              savedState.pendingEdits.character.appearance !==
+                savedState.activeProfile.appearance)
           }
           saveError={topicSaveError}
           limitError={topicLimitError}
@@ -3251,7 +3187,7 @@ export default function App() {
           onUndoField={handleUndoTopicField}
           onToggleDetail={handleToggleTopicDetail}
           onRetrySave={() => persistTopicNow(activeTopicId, workingTopicRef.current)}
-          onBack={handleBackFromTopic}
+          onBack={handleBack}
           onSkip={() => {
             const valid = validateTopicData(activeTopicId, workingTopicRef.current);
             if (!valid.ok) {
@@ -3275,10 +3211,10 @@ export default function App() {
               if (next) {
                 openTopicEditor(next, 'creation-guided', 'character');
               } else {
-                openEditDetails('character', 'optional');
+                openEditDetails('optional');
               }
             } else {
-              openEditDetails('character', 'optional');
+              openEditDetails('optional');
             }
           }}
           onNextOrDone={() => {
@@ -3303,14 +3239,11 @@ export default function App() {
               if (next) {
                 openTopicEditor(next, 'creation-guided', 'character');
               } else {
-                openEditDetails('character', 'optional');
+                openEditDetails('optional');
               }
             } else {
               openEditDetails(
-                'character',
-                TOPIC_DEFINITIONS[activeTopicId].group === 'optional'
-                  ? 'optional'
-                  : 'guided'
+                TOPIC_DEFINITIONS[activeTopicId].group === 'optional' ? 'optional' : 'guided'
               );
             }
           }}
@@ -3325,7 +3258,7 @@ export default function App() {
             if (!isBlankTopicData(workingTopicRef.current)) {
               persistTopicNow(activeTopicId, workingTopicRef.current);
             }
-            openEditDetails('character', 'guided');
+            openEditDetails('guided');
           }}
           onOpenPrototype={() => setPrototypeOpen(true)}
           appearance={getLiveExtras().appearance}
@@ -3378,9 +3311,9 @@ export default function App() {
         <CompanionPageView
           profile={savedState.activeProfile}
           pendingEdits={savedState.pendingEdits}
-          onBack={() => navigateScreen('chat', 'replace')}
-          onOpenEditDetails={() => openEditDetails('companion-page', 'guided')}
-          onOpenToday={() => navigateScreen('today', 'push')}
+          onBack={handleBack}
+          onOpenEditDetails={() => openEditDetails('guided')}
+          onOpenToday={() => navigateScreen('today')}
           onOpenTopicDirect={(topicId: EditableTopicId) => {
             if (topicId === 'character') {
               openCharacterEditor('companion-page');
@@ -3398,7 +3331,7 @@ export default function App() {
           browsedDayIndex={todayDayIndex}
           hasPendingShiftDraft={savedState.pendingEdits.shifts !== undefined}
           onChangeDay={setTodayDayIndex}
-          onBack={() => navigateScreen('companion-page', 'replace')}
+          onBack={handleBack}
           onOpenShift={(shiftId: string) => {
             openTopicEditor('routines', 'active-edit', 'today', {
               focusShiftId: shiftId,
@@ -3414,7 +3347,7 @@ export default function App() {
       {screen === 'settings' && (
         <SettingsView
           assignments={savedState.providerAssignments}
-          onBack={() => navigateScreen('chat', 'replace')}
+          onBack={handleBack}
           onOpenConnectKeys={() => openConnectKeys('settings', null)}
           onOpenPrototype={() => setPrototypeOpen(true)}
         />
@@ -3427,18 +3360,7 @@ export default function App() {
           saveError={keysSaveError}
           onAssignRole={handleAssignRole}
           onClearRole={handleClearRole}
-          onReturn={() => {
-            navigateScreen(connectKeysCaller, 'replace');
-            if (returnToHelperAfterConnectRef.current) {
-              returnToHelperAfterConnectRef.current = false;
-              const restored = savedStateRef.current.helperMemory?.composer;
-              if (restored) {
-                setHelperComposer(restored);
-              }
-              setHelperSheetMode('request');
-              setHelperSheetOpen(true);
-            }
-          }}
+          onReturn={handleReturnFromConnectKeys}
           onOpenPrototype={() => setPrototypeOpen(true)}
         />
       )}
@@ -3455,8 +3377,8 @@ export default function App() {
           onDismissConnectionNotice={() => setConnectionNotice(null)}
           onSendMessage={handleSendMessage}
           onRetrySave={() => persistUnsentNow(workingUnsentRef.current)}
-          onOpenCompanionPage={() => navigateScreen('companion-page', 'push')}
-          onOpenSettings={() => navigateScreen('settings', 'push')}
+          onOpenCompanionPage={() => navigateScreen('companion-page')}
+          onOpenSettings={() => navigateScreen('settings')}
           onOpenPrototype={() => setPrototypeOpen(true)}
         />
       )}
@@ -3573,7 +3495,12 @@ export default function App() {
 
       <PrototypeSheet
         open={prototypeOpen}
-        onClose={() => setPrototypeOpen(false)}
+        onClose={() => {
+          setPrototypeOpen(false);
+          setSampleBlocked(false);
+        }}
+        onOpenSample={handleOpenSample}
+        sampleBlocked={sampleBlocked}
         stateSummary={stateSummary}
         failNextSave={failNextSave}
         onToggleFailNextSave={setFailNextSave}

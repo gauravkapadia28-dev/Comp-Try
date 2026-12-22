@@ -175,7 +175,7 @@ export function AddDetailSheet({
               if (error) setError(null);
             }}
             placeholder="Write something you want to keep in their profile."
-            className="w-full resize-y rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-3 text-[15px] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+            className="w-full resize-y rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-3 text-[0.9375rem] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
           />
         </div>
 
@@ -193,7 +193,7 @@ export function AddDetailSheet({
               setFieldChoice(e.target.value);
               if (error) setError(null);
             }}
-            className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
           >
             <option value="__unfiled__">Unfiled</option>
             {existingFieldNames.map((name) => (
@@ -217,7 +217,7 @@ export function AddDetailSheet({
                 if (error) setError(null);
               }}
               placeholder="Field name"
-              className="mt-2 min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+              className="mt-2 min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
             />
           )}
         </div>
@@ -242,7 +242,7 @@ export function AddDetailSheet({
                 }
               }}
               placeholder="Add a tag"
-              className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+              className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
             />
             <button
               type="button"

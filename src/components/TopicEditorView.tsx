@@ -20,6 +20,7 @@ import {
   getNextGuidedTopic,
   getWordLimitStatus,
 } from '../utils/companionLogic';
+import { fitTextareaHeight } from '../utils/autoGrow';
 import { createDefaultTextingPreference } from '../utils/profileLogic';
 import { CareerActivitiesSection } from './CareerActivitiesSection';
 import { RoutineShiftsSection } from './RoutineShiftsSection';
@@ -187,8 +188,7 @@ export function TopicEditorView({
   useEffect(() => {
     const el = primaryRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(108, el.scrollHeight)}px`;
+    fitTextareaHeight(el, 108);
   }, [data.primary, topicId]);
 
   const handleCopyText = async (key: string, text: string) => {
@@ -215,7 +215,7 @@ export function TopicEditorView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onBack}
@@ -226,7 +226,7 @@ export function TopicEditorView({
           <span>Back</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           {def.title}
         </h1>
 
@@ -346,7 +346,7 @@ export function TopicEditorView({
             placeholder={def.placeholder}
             rows={4}
             aria-invalid={primaryLimitStatus?.isOverLimit ?? false}
-            className={`w-full resize-none rounded-2xl border bg-[var(--color-surface)] px-4 py-3.5 text-[15.5px] leading-[1.6] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 transition-colors focus:outline-none focus-visible:outline-none ${
+            className={`w-full resize-none rounded-2xl border bg-[var(--color-surface)] px-4 py-3.5 text-[0.9688rem] leading-[1.6] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 transition-colors focus:outline-none focus-visible:outline-none ${
               primaryLimitStatus?.isOverLimit
                 ? 'border-[var(--color-danger)] focus-visible:ring-2 focus-visible:ring-[var(--color-danger)]/35'
                 : 'border-[var(--color-hairline)] focus:border-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/25'
@@ -566,10 +566,10 @@ export function TopicEditorView({
                   className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {detail.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+                    <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                       {detailSummary(detail.key, detail.subtitle)}
                     </span>
                   </span>
@@ -617,7 +617,7 @@ export function TopicEditorView({
                         onChange={(e) => onChangeField(detail.key, e.target.value)}
                         placeholder={detail.placeholder}
                         aria-invalid={limitStatus?.isOverLimit ?? false}
-                        className={`w-full rounded-xl border bg-[var(--color-surface)] px-3.5 py-3 text-[15px] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 ${
+                        className={`w-full rounded-xl border bg-[var(--color-surface)] px-3.5 py-3 text-[0.9375rem] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 ${
                           limitStatus?.isOverLimit
                             ? 'border-[var(--color-danger)]'
                             : 'border-[var(--color-hairline)]'
@@ -693,7 +693,7 @@ export function TopicEditorView({
                 onClick={onNextOrDone}
                 className="flex min-h-[56px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
-                <span className="text-[15px] font-medium text-[var(--color-ink)]">
+                <span className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
                   {isGuided && nextGuidedId
                     ? `Next · ${TOPIC_DEFINITIONS[nextGuidedId].title}`
                     : isGuided && topicId === 'behaviour'
@@ -712,7 +712,7 @@ export function TopicEditorView({
                   onClick={onOpenEditDetails}
                   className="flex min-h-[56px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
-                  <span className="text-[15px] font-medium text-[var(--color-ink)]">
+                  <span className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
                     Edit details · Choose any topic
                   </span>
                   <ChevronRight

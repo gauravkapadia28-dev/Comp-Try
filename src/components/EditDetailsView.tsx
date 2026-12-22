@@ -15,6 +15,7 @@ import type {
 } from '../types/companion';
 import {
   getCharacterSummary,
+  getPendingTopicIds,
   getTopicSummary,
 } from '../utils/companionLogic';
 import { CustomDetailsSection } from './CustomDetailsSection';
@@ -131,22 +132,12 @@ export function EditDetailsView({
       : draft?.customDetails ?? [];
 
   const hasPendingCharacter = mode === 'active' && Boolean(pendingEdits.character);
-  const pendingTopicSet = new Set<keyof typeof pendingEdits.topics>(
-    mode === 'active'
-      ? (Object.keys(pendingEdits.topics) as Array<keyof typeof pendingEdits.topics>)
-      : []
-  );
-  if (mode === 'active' && pendingEdits.activities !== undefined) {
-    pendingTopicSet.add('career');
-  }
-  if (mode === 'active' && pendingEdits.shifts !== undefined) {
-    pendingTopicSet.add('routines');
-  }
-  const pendingTopicIds = Array.from(pendingTopicSet);
+  const pendingTopicIds =
+    mode === 'active' ? getPendingTopicIds(pendingEdits, activeProfile) : [];
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onBack}
@@ -157,7 +148,7 @@ export function EditDetailsView({
           <span>Back</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           Edit details
         </h1>
 
@@ -216,10 +207,10 @@ export function EditDetailsView({
                   className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       Character
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-caution)]">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-caution)]">
                       Draft waiting to save
                     </span>
                   </span>
@@ -237,10 +228,10 @@ export function EditDetailsView({
                   className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {TOPIC_DEFINITIONS[topicId].title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-caution)]">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-caution)]">
                       Draft waiting to save
                     </span>
                   </span>
@@ -271,10 +262,10 @@ export function EditDetailsView({
               className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
             >
               <span className="min-w-0">
-                <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                   Character
                 </span>
-                <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+                <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                   {getCharacterSummary(charSource)}
                 </span>
               </span>
@@ -286,7 +277,7 @@ export function EditDetailsView({
 
             {GUIDED_TOPIC_ORDER.map((id) => {
               const def = TOPIC_DEFINITIONS[id];
-              const hasPending = mode === 'active' && Boolean(pendingEdits.topics[id]);
+              const hasPending = pendingTopicIds.includes(id);
               return (
                 <button
                   key={id}
@@ -295,10 +286,10 @@ export function EditDetailsView({
                   className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {def.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+                    <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                       {hasPending
                         ? `Draft saved · ${getTopicSummary(id, topicMap[id], activityList, shiftList, summaryExtras)}`
                         : getTopicSummary(id, topicMap[id], activityList, shiftList, summaryExtras)}
@@ -328,11 +319,7 @@ export function EditDetailsView({
           <div className="divide-y divide-[var(--color-hairline)] border-y border-[var(--color-hairline)]">
             {OPTIONAL_TOPIC_ORDER.map((id) => {
               const def = TOPIC_DEFINITIONS[id];
-              const hasPending =
-                mode === 'active' &&
-                (Boolean(pendingEdits.topics[id]) ||
-                  (id === 'career' && pendingEdits.activities !== undefined) ||
-                  (id === 'routines' && pendingEdits.shifts !== undefined));
+              const hasPending = pendingTopicIds.includes(id);
               const summary = getTopicSummary(
                 id,
                 topicMap[id],
@@ -348,10 +335,10 @@ export function EditDetailsView({
                   className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {def.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)] tabular-nums">
+                    <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)] tabular-nums">
                       {hasPending ? `Draft saved · ${summary}` : summary}
                     </span>
                   </span>

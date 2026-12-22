@@ -19,6 +19,7 @@ import {
   getMoreSummary,
   getUnsavedFieldLabels,
 } from '../utils/companionLogic';
+import { fitTextareaHeight } from '../utils/autoGrow';
 import { BottomSheet } from './BottomSheet';
 import { SampleAvatar } from './SampleAvatar';
 
@@ -138,8 +139,7 @@ export function CharacterView({
   useEffect(() => {
     const el = bioRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(132, el.scrollHeight)}px`;
+    fitTextareaHeight(el, 132);
   }, [draft.bio]);
 
   // Honor explicit validation focus requests (never auto-focus on initial mount).
@@ -249,7 +249,7 @@ export function CharacterView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onRequestBack}
@@ -266,7 +266,7 @@ export function CharacterView({
           <span>Back</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           Character
         </h1>
 
@@ -465,7 +465,7 @@ export function CharacterView({
                 ? 'bio-word-count bio-limit-warning'
                 : 'bio-word-count'
             }
-            className={`w-full resize-none rounded-2xl border bg-[var(--color-surface)] px-4 py-3.5 text-[15.5px] leading-[1.6] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 transition-colors ${
+            className={`w-full resize-none rounded-2xl border bg-[var(--color-surface)] px-4 py-3.5 text-[0.9688rem] leading-[1.6] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 transition-colors ${
               bioStatus.isOverLimit || bioError
                 ? 'border-[var(--color-danger)] focus-visible:outline-[var(--color-danger)]'
                 : 'border-[var(--color-hairline)] focus:border-[var(--color-accent)]'
@@ -602,10 +602,10 @@ export function CharacterView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 More about them
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                 {moreSummary}
               </span>
             </span>
@@ -706,7 +706,7 @@ export function CharacterView({
                     onFocus={(e) => handleFieldFocus('appearance', e.currentTarget)}
                     onSelect={(e) => handleFieldSelect('appearance', e.currentTarget)}
                     placeholder="Short curls and a scar…"
-                    className="w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[15px] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70"
+                    className="w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-3 text-[0.9375rem] leading-relaxed text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70"
                   />
                   {onOpenPhysicalFeatures && (
                     <button
@@ -742,7 +742,7 @@ export function CharacterView({
                 onClick={onOpenNextRelationship}
                 className="flex min-h-[56px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
-                <span className="text-[15px] font-medium text-[var(--color-ink)]">
+                <span className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
                   Next · Relationship
                 </span>
                 <ChevronRight
@@ -757,7 +757,7 @@ export function CharacterView({
                 onClick={onOpenEditDetails}
                 className="flex min-h-[56px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
               >
-                <span className="text-[15px] font-medium text-[var(--color-ink)]">
+                <span className="text-[0.9375rem] font-medium text-[var(--color-ink)]">
                   Edit details · Choose any topic
                 </span>
                 <ChevronRight
@@ -816,7 +816,7 @@ export function CharacterView({
       >
         <p className="mb-4 text-sm leading-relaxed text-[var(--color-ink-muted)]">
           Local illustrated samples only. File uploads and portrait generation are not
-          part of this pass.
+          part of this prototype.
         </p>
         <div className="grid grid-cols-2 gap-3">
           {SAMPLE_PICTURES.map((item) => {

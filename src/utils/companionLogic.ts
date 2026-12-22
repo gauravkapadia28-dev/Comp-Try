@@ -26,6 +26,7 @@ import type {
   PersistedAppState,
   PersonEntry,
   PhysicalMark,
+  ProfileSharedExtras,
   ProviderAssignments,
   ResumeMeta,
   RoutineShift,
@@ -470,6 +471,30 @@ export function validateActivation(draft: CharacterDraft): ActivationValidation 
 }
 
 /**
+ * Applies the Character screen's own fields to the latest saved draft. Character saves run
+ * after a short delay, so writing the whole draft would undo topics, jobs or people added
+ * in the meantime.
+ */
+export function mergeCharacterFields(
+  saved: CharacterDraft | null,
+  character: CharacterDraft
+): CharacterDraft {
+  return {
+    ...(saved ?? character),
+    name: character.name,
+    bio: character.bio,
+    pictureId: character.pictureId,
+    age: character.age,
+    gender: character.gender,
+    pronouns: character.pronouns,
+    appearance: character.appearance,
+    resume: character.resume,
+    updatedAt: character.updatedAt,
+    lastTopic: 'character',
+  };
+}
+
+/**
  * Promotes a valid draft into the distinct AcceptedProfile.
  * Preserves authored Bio and entered topics verbatim and never infers empty fields.
  */
@@ -614,43 +639,92 @@ export function areCustomDetailsEqual(
   return JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 }
 
-export function getPendingEditTopicIds(state: PersistedAppState): EditableTopicId[] {
-  const list: EditableTopicId[] = [];
-  if (state.pendingEdits.character) list.push('character');
-  for (const id of ALL_TOPIC_IDS) {
-    const hasTopic = Boolean(state.pendingEdits.topics[id]);
-    const hasActivities = id === 'career' && state.pendingEdits.activities !== undefined;
-    const hasShifts = id === 'routines' && state.pendingEdits.shifts !== undefined;
-    const hasPeople =
-      (id === 'friends' || id === 'family') && state.pendingEdits.people !== undefined;
-    const hasStories = id === 'life-story' && state.pendingEdits.stories !== undefined;
-    const hasResidents = id === 'residence' && state.pendingEdits.residentPersonIds !== undefined;
-    const hasPhysical =
-      id === 'physical-features' &&
-      (state.pendingEdits.height !== undefined || state.pendingEdits.marks !== undefined);
-    const hasBehaviour =
-      id === 'behaviour' && state.pendingEdits.behaviourTags !== undefined;
-    const hasTexting =
-      id === 'how-they-text' && state.pendingEdits.textingPref !== undefined;
-    const hasFamEntries = id === 'family' && state.pendingEdits.familyEntries !== undefined;
-    const hasInterests = id === 'interests' && state.pendingEdits.interestEntries !== undefined;
-    if (
-      hasTopic ||
-      hasActivities ||
-      hasShifts ||
-      hasPeople ||
-      hasStories ||
-      hasResidents ||
-      hasPhysical ||
-      hasBehaviour ||
-      hasTexting ||
-      hasFamEntries ||
-      hasInterests
-    ) {
-      list.push(id);
-    }
+type SharedExtraKey = Exclude<keyof ProfileSharedExtras, 'customDetails'>;
+
+/**
+ * Shared details each topic can edit, including people or stories created from it.
+ * Saving a topic applies these and leaves every other topic's private draft alone.
+ */
+const TOPIC_SHARED_EXTRAS: Partial<Record<TopicId, SharedExtraKey[]>> = {
+  relationship: ['meetingStoryId', 'stories', 'people'],
+  'physical-features': ['height', 'marks'],
+  'life-story': ['stories', 'people'],
+  residence: ['residentPersonIds', 'people'],
+  behaviour: ['behaviourTags', 'textingPref'],
+  friends: ['people'],
+  family: ['people', 'familyEntries'],
+  interests: ['interestEntries'],
+  'how-they-text': ['textingPref'],
+};
+
+/** Moves one topic's private shared edits into the saved profile. */
+export function commitTopicSharedEdits(
+  topicId: TopicId,
+  profile: AcceptedProfile,
+  pendingEdits: PendingEdits
+): { profile: AcceptedProfile; pendingEdits: PendingEdits } {
+  const nextProfile: AcceptedProfile = { ...profile };
+  const nextPending: PendingEdits = { ...pendingEdits };
+
+  for (const key of TOPIC_SHARED_EXTRAS[topicId] ?? []) {
+    if (nextPending[key] === undefined) continue;
+    Object.assign(nextProfile, { [key]: nextPending[key] });
+    delete nextPending[key];
   }
-  return list;
+
+  // The appearance sketch is shared with Character, whose other edits stay private.
+  if (topicId === 'physical-features' && nextPending.character) {
+    nextProfile.appearance = nextPending.character.appearance.trim();
+    const rest = { ...nextPending.character, appearance: nextProfile.appearance };
+    nextPending.character = isCharacterEditDifferent(rest, nextProfile) ? rest : undefined;
+  }
+
+  return { profile: nextProfile, pendingEdits: nextPending };
+}
+
+/** Topics holding private edits that haven't been saved to the profile yet. */
+export function getPendingTopicIds(
+  pendingEdits: PendingEdits,
+  profile: AcceptedProfile | null
+): TopicId[] {
+  const savedPeople = profile?.people ?? [];
+  const pendingPeople = pendingEdits.people;
+  // People are shared by Friends and Family, so list only the side that changed.
+  const changedPeople = (pendingPeople ?? []).filter((person) => {
+    const saved = savedPeople.find((p) => p.id === person.id);
+    return !saved || JSON.stringify(saved) !== JSON.stringify(person);
+  });
+  const removedPeople = savedPeople.filter(
+    (saved) => pendingPeople && !pendingPeople.some((p) => p.id === saved.id)
+  );
+  const touched = [...changedPeople, ...removedPeople].map((person) => {
+    const saved = savedPeople.find((p) => p.id === person.id);
+    return {
+      friend: person.isFriend || Boolean(saved?.isFriend),
+      family: person.isFamily || Boolean(saved?.isFamily),
+    };
+  });
+
+  const hasShared: Partial<Record<TopicId, boolean>> = {
+    relationship: pendingEdits.meetingStoryId !== undefined,
+    'physical-features':
+      pendingEdits.height !== undefined || pendingEdits.marks !== undefined,
+    'life-story': pendingEdits.stories !== undefined,
+    residence: pendingEdits.residentPersonIds !== undefined,
+    behaviour: pendingEdits.behaviourTags !== undefined,
+    friends: touched.some((t) => t.friend),
+    family: touched.some((t) => t.family) || pendingEdits.familyEntries !== undefined,
+    interests: pendingEdits.interestEntries !== undefined,
+    career: pendingEdits.activities !== undefined,
+    'how-they-text': pendingEdits.textingPref !== undefined,
+    routines: pendingEdits.shifts !== undefined,
+  };
+  return ALL_TOPIC_IDS.filter((id) => Boolean(pendingEdits.topics[id]) || hasShared[id]);
+}
+
+export function getPendingEditTopicIds(state: PersistedAppState): EditableTopicId[] {
+  const topics = getPendingTopicIds(state.pendingEdits, state.activeProfile);
+  return state.pendingEdits.character ? ['character', ...topics] : topics;
 }
 
 /**

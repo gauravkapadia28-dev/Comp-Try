@@ -155,7 +155,7 @@ export function HelperSheet({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             <p
-              className={`text-[15px] font-medium leading-snug ${
+              className={`text-[0.9375rem] font-medium leading-snug ${
                 item.status === 'dismissed' || item.status === 'stale'
                   ? 'text-[var(--color-ink-muted)]'
                   : 'text-[var(--color-ink)]'
@@ -232,7 +232,7 @@ export function HelperSheet({
                   type="text"
                   value={item.editedTitle ?? item.activityTitle ?? ''}
                   onChange={(e) => onEditItem(item.id, { editedTitle: e.target.value })}
-                  className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                  className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 />
               </div>
             ) : item.kind === 'keepsake' && item.keepsakeProposal ? (
@@ -304,7 +304,7 @@ export function HelperSheet({
                         editedShift: { ...effectiveShift, label: e.target.value },
                       })
                     }
-                    className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                    className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -326,7 +326,7 @@ export function HelperSheet({
                         },
                       });
                     }}
-                    className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[15px] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                    className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-[0.9375rem] text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                   >
                     <option value="">Day not set</option>
                     {WEEKDAY_OPTIONS.map((opt) => (
@@ -336,7 +336,7 @@ export function HelperSheet({
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
                   <div className="space-y-1.5">
                     <label
                       htmlFor={`edit-sug-start-${item.id}`}
@@ -353,7 +353,7 @@ export function HelperSheet({
                           editedShift: { ...effectiveShift, startTime: e.target.value },
                         })
                       }
-                      className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-[15px] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-[0.9375rem] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -372,7 +372,7 @@ export function HelperSheet({
                           editedShift: { ...effectiveShift, endTime: e.target.value },
                         })
                       }
-                      className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-[15px] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-[0.9375rem] tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -642,7 +642,7 @@ export function HelperSheet({
                 role="radio"
                 aria-checked={effectiveScope === 'selection'}
                 onClick={() => onChangeComposer({ scope: 'selection' })}
-                className={`min-h-[48px] flex-1 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                className={`min-h-[48px] min-w-0 flex-1 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                   effectiveScope === 'selection'
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                     : 'border-[var(--color-hairline)] bg-[var(--color-surface)] text-[var(--color-ink)]'
@@ -655,7 +655,7 @@ export function HelperSheet({
                 role="radio"
                 aria-checked={effectiveScope === 'whole-bio'}
                 onClick={() => onChangeComposer({ scope: 'whole-bio' })}
-                className={`min-h-[48px] flex-1 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                className={`min-h-[48px] min-w-0 flex-1 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                   effectiveScope === 'whole-bio'
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
                     : 'border-[var(--color-hairline)] bg-[var(--color-surface)] text-[var(--color-ink)]'

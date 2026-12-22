@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CHAT_CURRENT_DAY_INDEX, formatShiftTodayDetail } from '../constants/schedule';
-import { TOPIC_DEFINITIONS, type EditableTopicId, type TopicId } from '../constants/topics';
+import { TOPIC_DEFINITIONS, type EditableTopicId } from '../constants/topics';
 import type { AcceptedProfile, PendingEdits } from '../types/companion';
-import { countWords, getShiftDisplayTitle } from '../utils/companionLogic';
+import {
+  countWords,
+  getPendingTopicIds,
+  getShiftDisplayTitle,
+} from '../utils/companionLogic';
 import { BottomSheet } from './BottomSheet';
 import { SampleAvatar } from './SampleAvatar';
 
@@ -22,11 +26,11 @@ interface CompanionPageViewProps {
 const SCOPE_COPY: Record<PageScopeKey, { title: string; body: string }> = {
   'you-two': {
     title: 'You two',
-    body: 'Memories, follow-ups and closeness arrive in later passes. Use Relationship below to describe who they are to you now.',
+    body: 'Memories and follow-ups are shown in the separate Conversation sample, under Prototype. Closeness isn’t part of this prototype. Use Relationship below to describe who they are to you now.',
   },
   'who-they-are': {
     title: 'Who they are',
-    body: 'Pictures management, shareable Profile, Feelings and Edit history arrive in later passes. Use Character or Edit details to revise what is saved now.',
+    body: 'Pictures management, shareable Profile, Feelings and Edit history aren’t part of this prototype. Use Character or Edit details to revise what is saved now.',
   },
 };
 
@@ -45,12 +49,7 @@ export function CompanionPageView({
 
   const bioWords = countWords(profile.bio);
   const activeRel = profile.topics.relationship?.primary.trim() || '';
-  const pendingTopicSet = new Set<TopicId>(
-    Object.keys(pendingEdits.topics) as TopicId[]
-  );
-  if (pendingEdits.activities !== undefined) pendingTopicSet.add('career');
-  if (pendingEdits.shifts !== undefined) pendingTopicSet.add('routines');
-  const pendingTopics = Array.from(pendingTopicSet);
+  const pendingTopics = getPendingTopicIds(pendingEdits, profile);
   const hasUnfinished = Boolean(pendingEdits.character) || pendingTopics.length > 0;
 
   const fridayShifts = (profile.shifts ?? []).filter(
@@ -72,7 +71,7 @@ export function CompanionPageView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onBack}
@@ -83,7 +82,7 @@ export function CompanionPageView({
           <span>Chat</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           {profile.name}
         </h1>
 
@@ -131,10 +130,10 @@ export function CompanionPageView({
                   className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       Character
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-caution)]">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-caution)]">
                       Resume unfinished draft
                     </span>
                   </span>
@@ -152,10 +151,10 @@ export function CompanionPageView({
                   className="flex min-h-[60px] w-full items-center justify-between gap-4 py-2.5 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
                 >
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+                    <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                       {TOPIC_DEFINITIONS[topicId].title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--color-caution)]">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-caution)]">
                       Resume unfinished draft
                     </span>
                   </span>
@@ -180,10 +179,10 @@ export function CompanionPageView({
             className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Edit details
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Character and 11 topics
               </span>
             </span>
@@ -199,10 +198,10 @@ export function CompanionPageView({
             className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Their life
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)] tabular-nums">
+              <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)] tabular-nums">
                 {theirLifeSubtitle}
               </span>
             </span>
@@ -219,10 +218,10 @@ export function CompanionPageView({
             className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 You two
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                 {activeRel
                   ? `Relationship · ${activeRel}`
                   : 'Memories, follow-ups and closeness'}
@@ -241,10 +240,10 @@ export function CompanionPageView({
             className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Who they are
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 line-clamp-2 text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Pictures, profile, voice, feelings and history
               </span>
             </span>

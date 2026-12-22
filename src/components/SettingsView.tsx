@@ -16,11 +16,11 @@ interface SettingsViewProps {
 const SCOPE_COPY: Record<SettingsScopeKey, { title: string; body: string }> = {
   chat: {
     title: 'Chat',
-    body: 'Read receipts, pacing, typing indicators and reply context checks arrive in later passes. Nothing here sends messages automatically.',
+    body: 'Read receipts, pacing, typing indicators and reply context checks aren’t part of this prototype. Nothing here sends messages automatically.',
   },
   outreach: {
     title: 'Messages they start',
-    body: 'Off. Permission to text first, quiet hours, daily limits and background work all stay Off and are never turned on by assigning a provider.',
+    body: 'Off. Permission to text first, quiet hours, daily limits and background work all stay Off and are never turned on by assigning a provider. To try them, open the Conversation sample under Prototype.',
   },
   'search-pictures': {
     title: 'Looking things up and Pictures',
@@ -57,7 +57,7 @@ export function SettingsView({
 
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
+      <header className="app-header sticky top-0 z-20 flex min-h-[56px] items-center justify-between gap-2 border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]/95 px-2 backdrop-blur-sm">
         <button
           type="button"
           onClick={onBack}
@@ -68,7 +68,7 @@ export function SettingsView({
           <span>Chat</span>
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="app-header-title text-base font-semibold tracking-tight text-[var(--color-ink)]">
           Settings
         </h1>
 
@@ -91,10 +91,10 @@ export function SettingsView({
             className="flex min-h-[68px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Models and spending · Keys
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 {getProviderSummaryText(assignments)}
               </span>
             </span>
@@ -111,10 +111,10 @@ export function SettingsView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Chat
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Read receipts, pacing and typing
               </span>
             </span>
@@ -131,10 +131,10 @@ export function SettingsView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Messages they start
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Off · Background work Off
               </span>
             </span>
@@ -151,10 +151,10 @@ export function SettingsView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Looking things up / Pictures
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Off
               </span>
             </span>
@@ -171,10 +171,10 @@ export function SettingsView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Your data
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Stored locally on this phone
               </span>
             </span>
@@ -190,10 +190,10 @@ export function SettingsView({
             className="flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-subtle)]/60"
           >
             <span className="min-w-0">
-              <span className="block text-[15px] font-medium text-[var(--color-ink)]">
+              <span className="block text-[0.9375rem] font-medium text-[var(--color-ink)]">
                 Developer
               </span>
-              <span className="mt-0.5 block truncate text-[13px] text-[var(--color-ink-muted)]">
+              <span className="mt-0.5 block truncate text-[0.8125rem] text-[var(--color-ink-muted)]">
                 Prototype review controls
               </span>
             </span>

@@ -363,3 +363,42 @@ describe('Pass 5 blue tin Keepsake extraction', () => {
   });
 });
 
+
+describe('a correction written later in the Bio', () => {
+  const extract = (bio: string) => {
+    const { items } = extractBioSuggestions(
+      bio,
+      0,
+      { activities: [], shifts: [] },
+      createEmptyHelperMemory()
+    );
+    const shifts = items.filter((item) => item.kind === 'shift');
+    return { items, shifts };
+  };
+  const opening = 'Mina studies accounting. On Fridays she works at the bookshop until 9 pm.';
+
+  it('replaces the earlier day, keeps the end time and points at the correction', () => {
+    for (const ending of [
+      'Correction: the bookshop shift is on Thursdays, not Fridays.',
+      'Actually, not Fridays. I meant Thursdays.',
+      'Actually she works at the bookshop on Thursdays.',
+    ]) {
+      const bio = `${opening} She likes maps. ${ending}`;
+      const { items, shifts } = extract(bio);
+      assert.equal(shifts.length, 1, ending);
+      assert.equal(shifts[0].shiftProposal!.dayOfWeek, 3, ending);
+      assert.equal(shifts[0].shiftProposal!.endTime, '21:00', ending);
+      const { start, end } = shifts[0].sourceSpan;
+      assert.ok(start > opening.length, ending);
+      assert.equal(bio.slice(start, end), shifts[0].originalQuote);
+      assert.equal(items.filter((item) => item.kind === 'activity').length, 2, ending);
+    }
+  });
+
+  it('leaves two genuine shifts and unrelated uses of "actually" alone', () => {
+    const two = extract(`${opening} She works at the bakery on Mondays until 2 pm.`);
+    assert.equal(two.shifts.length, 2);
+    const unrelated = extract(`${opening} She actually enjoys it.`);
+    assert.equal(unrelated.shifts[0].shiftProposal!.dayOfWeek, 4);
+  });
+});

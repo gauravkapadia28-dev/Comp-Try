@@ -165,6 +165,77 @@ function findMatchingCorrection(
   });
 }
 
+const CORRECTION_CUE = /\b(?:correction|actually|i meant|i got that wrong|scratch that)\b/i;
+
+/** First weekday the sentence states, skipping ones it rules out ("Thursdays, not Fridays"). */
+function findStatedDay(text: string): WeekdayIndex | null {
+  const days = /(\bnot\s+(?:on\s+)?)?\b((?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/gi;
+  for (const match of text.matchAll(days)) {
+    if (!match[1]) return WEEKDAY_WORD_TO_INDEX[match[2].toLowerCase()] ?? null;
+  }
+  return null;
+}
+
+/**
+ * Lets a later sentence correct an earlier shift, so a long Bio that ends with
+ * "Correction: the bookshop shift is Thursdays" never proposes both days. The
+ * suggestion then points at the correction as its source.
+ */
+function applyWrittenCorrections(
+  items: HelperSuggestionItem[],
+  sentences: Array<{ text: string; start: number; end: number }>
+): { items: HelperSuggestionItem[]; usedStarts: Set<number> } {
+  let result = items;
+  const usedStarts = new Set<number>();
+  for (const sentence of sentences) {
+    if (!CORRECTION_CUE.test(sentence.text)) continue;
+    const shifts = result.filter(
+      (item) => item.shiftProposal && item.sourceSpan.start <= sentence.start
+    );
+    const own = shifts.find((item) => item.sourceSpan.start === sentence.start);
+    const earlier = shifts.filter((item) => item !== own);
+    const placeOf = (item: HelperSuggestionItem) =>
+      normalizeActivityKey(item.shiftProposal!.activityTitle);
+    const words = sentence.text.toLowerCase();
+    let targets = earlier.filter((item) =>
+      own
+        ? placeOf(item) === placeOf(own)
+        : words.includes(item.shiftProposal!.activityTitle.toLowerCase()) ||
+          (placeOf(item) === 'bookshop' && /\bshop\b/.test(words))
+    );
+    // "Actually, Thursdays" is clear enough when there is only one place it could mean.
+    if (targets.length === 0 && !own && new Set(earlier.map(placeOf)).size === 1) {
+      targets = earlier;
+    }
+    const target = targets[targets.length - 1];
+    const day = findStatedDay(sentence.text);
+    const until = /\b(?:until|till)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i.exec(sentence.text);
+    if (!target || (day === null && !until)) continue;
+
+    const before = target.shiftProposal!;
+    const proposal = {
+      ...before,
+      dayOfWeek: day ?? before.dayOfWeek,
+      startTime: own?.shiftProposal?.startTime || before.startTime,
+      endTime: until ? parseTimePhrase(until[1]) : before.endTime,
+    };
+    const daySlug =
+      proposal.dayOfWeek !== null ? WEEKDAY_NAMES[proposal.dayOfWeek].toLowerCase() : 'any';
+    const corrected: HelperSuggestionItem = {
+      ...target,
+      id: `sug-shift-${placeOf(target)}-${daySlug}`,
+      fingerprint: `shift:${placeOf(target)}:${daySlug}:${proposal.startTime || 'nostart'}-${proposal.endTime || 'noend'}`,
+      originalQuote: sentence.text,
+      sourceSpan: { start: sentence.start, end: sentence.end },
+      shiftProposal: proposal,
+    };
+    const replaced = new Set([...targets, ...(own ? [own] : [])]);
+    result = [...result.filter((item) => !replaced.has(item)), corrected];
+    usedStarts.add(sentence.start);
+  }
+  return { items: result, usedStarts };
+}
+
 export interface ExtractionOutput {
   items: HelperSuggestionItem[];
   unsupportedNote: string | null;
@@ -181,9 +252,9 @@ export function extractBioSuggestions(
   memory: HelperMemory
 ): ExtractionOutput {
   const sentences = splitSentencesWithOffsets(sourceText, offsetBase);
-  const items: HelperSuggestionItem[] = [];
+  const found: HelperSuggestionItem[] = [];
   const seenFingerprints = new Set<string>();
-  const unsupportedSentences: string[] = [];
+  const unmatched: Array<{ text: string; start: number }> = [];
 
   for (const sentence of sentences) {
     let matchedAnything = false;
@@ -201,7 +272,7 @@ export function extractBioSuggestions(
         const fp = `activity:${slug}`;
         if (!seenFingerprints.has(fp)) {
           seenFingerprints.add(fp);
-          items.push({
+          found.push({
             id: `sug-act-${slug}`,
             fingerprint: fp,
             group: 'career',
@@ -228,7 +299,7 @@ export function extractBioSuggestions(
         const actFp = `activity:${placeSlug}`;
         if (!seenFingerprints.has(actFp)) {
           seenFingerprints.add(actFp);
-          items.push({
+          found.push({
             id: `sug-act-${placeSlug}`,
             fingerprint: actFp,
             group: 'career',
@@ -280,7 +351,7 @@ export function extractBioSuggestions(
           const shiftFp = `shift:${placeSlug}:${daySlug}:${startTime || 'nostart'}-${endTime || 'noend'}`;
           if (!seenFingerprints.has(shiftFp)) {
             seenFingerprints.add(shiftFp);
-            items.push({
+            found.push({
               id: `sug-shift-${placeSlug}-${daySlug}`,
               fingerprint: shiftFp,
               group: 'routines',
@@ -318,7 +389,7 @@ export function extractBioSuggestions(
       const fp = `keepsake:${slugify(containerPart)}:${slugify(itemPart).slice(0, 32)}`;
       if (!seenFingerprints.has(fp)) {
         seenFingerprints.add(fp);
-        items.push({
+        found.push({
           id: `sug-keep-${slugify(containerPart) || 'item'}`,
           fingerprint: fp,
           group: 'keepsakes',
@@ -338,9 +409,12 @@ export function extractBioSuggestions(
     }
 
     if (!matchedAnything) {
-      unsupportedSentences.push(text);
+      unmatched.push({ text, start: sentence.start });
     }
   }
+
+  const { items, usedStarts } = applyWrittenCorrections(found, sentences);
+  const unsupportedSentences = unmatched.filter((entry) => !usedStarts.has(entry.start));
 
   let unsupportedNote: string | null = null;
   if (sentences.length === 0) {

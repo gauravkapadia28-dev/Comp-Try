@@ -108,7 +108,7 @@ export function CustomDetailsSection({
                     value={keepsakeDraft}
                     onChange={(e) => setKeepsakeDraft(e.target.value)}
                     placeholder="Keep writing even while ideas load"
-                    className="min-h-[48px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+                    className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -182,7 +182,7 @@ export function CustomDetailsSection({
                     {!isEditing ? (
                       <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-3">
-                          <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+                          <p className="text-[0.9375rem] leading-relaxed text-[var(--color-ink)]">
                             {item.text}
                           </p>
                           <button
@@ -207,7 +207,7 @@ export function CustomDetailsSection({
                                 key={person.id}
                                 type="button"
                                 onClick={() => onOpenPerson(person.id)}
-                                className="inline-flex min-h-[36px] items-center gap-0.5 font-medium text-[var(--color-accent)] underline underline-offset-4"
+                                className="inline-flex min-h-[44px] items-center gap-0.5 font-medium text-[var(--color-accent)] underline underline-offset-4"
                               >
                                 <span>{person.name.trim() || 'Person'}</span>
                                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -274,7 +274,7 @@ export function CustomDetailsSection({
                               value={newTagDraft}
                               onChange={(e) => setNewTagDraft(e.target.value)}
                               placeholder="Add tag"
-                              className="min-h-[44px] flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                             />
                             <button
                               type="button"

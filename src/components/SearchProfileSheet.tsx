@@ -63,7 +63,7 @@ export function SearchProfileSheet({
               })
             }
             placeholder="Search offline across Bio and topics"
-            className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] pl-10 pr-3.5 text-[15px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] pl-10 pr-3.5 text-[0.9375rem] text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:outline-none"
           />
         </div>
 
@@ -200,7 +200,7 @@ export function SearchProfileSheet({
                     className="flex min-h-[48px] w-full items-start justify-between gap-3 text-left"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-[15px] font-medium leading-snug text-[var(--color-ink)]">
+                      <p className="text-[0.9375rem] font-medium leading-snug text-[var(--color-ink)]">
                         {res.title}
                       </p>
                       <p className="text-xs leading-relaxed text-[var(--color-ink-muted)]">
