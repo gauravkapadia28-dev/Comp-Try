@@ -1,0 +1,6 @@
+{
+  "name": "Companion",
+  "description": "Local mobile-first prototype for creating a character and starting a conversation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
